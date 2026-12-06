@@ -1,0 +1,9 @@
+{
+  "name": "fitness-app",
+  "private": true,
+  "scripts": {
+    "test": "node --test apps-script/test && npm --prefix web test",
+    "mock-api": "node apps-script/dev-server.js",
+    "dev": "npm --prefix web run dev"
+  }
+}
