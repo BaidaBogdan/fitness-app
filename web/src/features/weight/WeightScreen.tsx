@@ -34,7 +34,7 @@ export function WeightScreen() {
         <Stat
           label="До минулого тижня"
           value={signedKg(summary.weekDelta, 2)}
-          sub={summary.lastWeek ? `${signedPct(summary.weekDeltaPct)} · було ${kg(summary.lastWeek.avg, 2)}` : 'немає даних'}
+          sub={summary.lastWeek ? [signedPct(summary.weekDeltaPct), `було ${kg(summary.lastWeek.avg, 2)}`].filter(Boolean).join(' · ') : 'немає даних'}
         />
         <Stat label="Середня 7 днів" value={kg(summary.rolling7, 2)} sub="ковзна" />
         <Stat label="Від старту" value={signedKg(summary.sinceStart)} sub={summary.start ? `${kg(summary.start.weight_kg)} · ${formatShort(summary.start.date)}` : ''} />

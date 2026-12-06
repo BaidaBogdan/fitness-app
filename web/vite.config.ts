@@ -4,11 +4,14 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      // обробники push / notificationclick
+      workbox: { importScripts: ['push-sw.js'] },
       manifest: {
         name: 'Fitness',
         short_name: 'Fitness',

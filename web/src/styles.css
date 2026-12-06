@@ -145,8 +145,7 @@ h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
   border: none; background: none; font-size: 11px; color: var(--muted); padding: 4px 0;
 }
 .tabbar button.active { color: var(--accent); font-weight: 600; }
-.tab-icon { font-size: 20px; line-height: 1.2; filter: grayscale(1); opacity: 0.7; }
-.tabbar button.active .tab-icon { filter: none; opacity: 1; }
+.tab-icon { display: flex; height: 26px; align-items: center; }
 
 /* Синхронізація */
 .sync-badge {
@@ -262,3 +261,44 @@ h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
 .pr-list .pr-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pr-list .val { font-weight: 600; color: var(--text); white-space: nowrap; }
 .nowrap { white-space: nowrap; }
+
+/* ---------- налаштування ---------- */
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.profile { display: flex; align-items: center; gap: 10px; }
+.avatar.sm { width: 32px; height: 32px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.small-btn { padding: 7px 12px; font-size: 14px; }
+.top8 { margin-top: 8px; }
+.btn.link.pad0 { padding-left: 0; margin-top: 4px; }
+.time-input {
+  margin-left: auto; font-size: 16px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+.switch {
+  position: relative; width: 51px; height: 31px; flex: none; border-radius: 16px; border: none;
+  background: var(--border); transition: background 0.2s;
+}
+.switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); transition: transform 0.2s;
+}
+.switch.on { background: var(--done); }
+.switch.on::after { transform: translateX(20px); }
+
+/* ---------- тост ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px); z-index: 30;
+  transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center;
+  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 14px;
+  font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  animation: toast-in 0.2s ease-out;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* ---------- заглушки ---------- */
+.skeleton {
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--card) 25%, color-mix(in srgb, var(--border) 60%, var(--card)) 50%, var(--card) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }

@@ -4,7 +4,10 @@ import { type Config, createApi, loadConfig, saveConfig } from './api/client';
 import { AppContext, snapshotKey } from './api/hooks';
 import { applyOp, createOutbox } from './api/outbox';
 import type { Bootstrap } from './api/types';
+import { ChartIcon, DumbbellIcon, HomeIcon, ScaleIcon } from './components/Icons';
 import { SyncBadge } from './components/SyncBadge';
+import { ToastHost } from './components/Toast';
+import { SettingsScreen } from './features/settings/SettingsScreen';
 import { hasDraft } from './features/workout/draftStore';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
 import { HomeScreen } from './features/home/HomeScreen';
@@ -14,12 +17,24 @@ import { WeightScreen } from './features/weight/WeightScreen';
 
 export type Tab = 'home' | 'workout' | 'progress' | 'weight';
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'home', label: 'Головна', icon: '⌂' },
-  { id: 'workout', label: 'Тренування', icon: '🏋' },
-  { id: 'progress', label: 'Прогрес', icon: '📈' },
-  { id: 'weight', label: 'Вага', icon: '⚖' }
+const TABS: { id: Tab; label: string; Icon: () => React.JSX.Element }[] = [
+  { id: 'home', label: 'Головна', Icon: HomeIcon },
+  { id: 'workout', label: 'Тренування', Icon: DumbbellIcon },
+  { id: 'progress', label: 'Прогрес', Icon: ChartIcon },
+  { id: 'weight', label: 'Вага', Icon: ScaleIcon }
 ];
+
+const TAB_IDS = TABS.map((t) => t.id) as string[];
+
+/** Вкладка з посилання (?open=weight — з пуш-нагадування); параметр прибираємо з адреси. */
+function tabFromUrl(): Tab | null {
+  const url = new URL(location.href);
+  const open = url.searchParams.get('open');
+  if (!open) return null;
+  url.searchParams.delete('open');
+  history.replaceState(null, '', url.pathname + url.search + url.hash);
+  return TAB_IDS.includes(open) ? (open as Tab) : null;
+}
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } }
@@ -72,7 +87,8 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
       onSynced: () => void qc.invalidateQueries({ queryKey: key })
     });
   }, [cfg, qc]);
-  const [tab, setTab] = useState<Tab>(() => (hasDraft(cfg.userId!) ? 'workout' : 'home'));
+  const [tab, setTab] = useState<Tab>(() => tabFromUrl() ?? (hasDraft(cfg.userId!) ? 'workout' : 'home'));
+  const [settings, setSettings] = useState(false);
   // відкрита вправа у «Прогресі»; ключ скидає екран при переході з вкладки
   const [openExercise, setOpenExercise] = useState<string | null>(null);
   const [progressKey, setProgressKey] = useState(0);
@@ -82,8 +98,19 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
       setProgressKey((k) => k + 1);
     }
     setTab(t);
+    setSettings(false);
     window.scrollTo(0, 0);
   };
+
+  // тап по сповіщенню, коли апка вже відкрита
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === 'open' && TAB_IDS.includes(e.data.tab)) goTab(e.data.tab);
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg);
+  });
 
   // досилаємо чергу: при старті, при появі мережі, при поверненні в апку
   useEffect(() => {
@@ -102,15 +129,32 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
     <AppContext.Provider value={{ cfg, api, outbox, logout, switchUser }}>
       <main className="content">
         <SyncBadge />
-        {tab === 'home' && <HomeScreen go={goTab} />}
-        {tab === 'weight' && <WeightScreen />}
-        {tab === 'workout' && <WorkoutScreen />}
-        {tab === 'progress' && <ProgressScreen key={progressKey} initialExercise={openExercise} />}
+        {settings ? (
+          <SettingsScreen onClose={() => setSettings(false)} />
+        ) : (
+          <>
+            {tab === 'home' && (
+              <HomeScreen
+                go={goTab}
+                openSettings={() => {
+                  setSettings(true);
+                  window.scrollTo(0, 0);
+                }}
+              />
+            )}
+            {tab === 'weight' && <WeightScreen />}
+            {tab === 'workout' && <WorkoutScreen />}
+            {tab === 'progress' && <ProgressScreen key={progressKey} initialExercise={openExercise} />}
+          </>
+        )}
       </main>
+      <ToastHost />
       <nav className="tabbar">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => goTab(t.id)}>
-            <span className="tab-icon">{t.icon}</span>
+          <button key={t.id} className={tab === t.id && !settings ? 'active' : ''} onClick={() => goTab(t.id)}>
+            <span className="tab-icon">
+              <t.Icon />
+            </span>
             <span>{t.label}</span>
           </button>
         ))}

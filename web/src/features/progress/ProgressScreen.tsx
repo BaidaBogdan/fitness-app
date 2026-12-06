@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/ui';
 import { useMemo, useState } from 'react';
 import { useBootstrap } from '../../api/hooks';
 import type { Bootstrap } from '../../api/types';
@@ -10,7 +11,7 @@ export function ProgressScreen({ initialExercise = null }: { initialExercise?: s
   const { data } = useBootstrap();
   const [openId, setOpenId] = useState<string | null>(initialExercise);
 
-  if (!data) return <p className="muted center pad">Завантаження…</p>;
+  if (!data) return <Skeleton blocks={[44, 360]} />;
   if (openId) return <ExerciseDetail data={data} exerciseId={openId} onBack={() => setOpenId(null)} />;
   return (
     <ExerciseList

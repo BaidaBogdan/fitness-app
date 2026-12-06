@@ -64,18 +64,44 @@ class Spreadsheet {
   deleteSheet(s) { this.sheets = this.sheets.filter((x) => x !== s); }
 }
 
-function loadGas({ legacyTabs = [], props: initialProps = {} } = {}) {
+// Utilities.formatDate з підтримкою часового поясу для шаблонів 'yyyy-MM-dd' і 'HH:mm'.
+function formatDate(d, tz = 'UTC', fmt = 'yyyy-MM-dd') {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value])
+  );
+  return fmt.replace('yyyy', parts.year).replace('MM', parts.month).replace('dd', parts.day).replace('HH', parts.hour).replace('mm', parts.minute);
+}
+
+function loadGas({ legacyTabs = [], props: initialProps = {}, pushStatus = () => 201 } = {}) {
   const active = new Spreadsheet([new Sheet('Sheet1')]);
   const legacy = new Spreadsheet(legacyTabs.map((t) => new Sheet(t.name, t.values.map((r) => r.slice()))));
   const props = { ...initialProps };
   let uuid = 0;
+  const fetches = [];
+  const triggers = [];
   const ctx = {
     SpreadsheetApp: { getActiveSpreadsheet: () => active, openById: () => legacy },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     Utilities: {
       getUuid: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`,
-      formatDate: (d) => d.toISOString().slice(0, 10)
+      formatDate,
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (_alg, str) => [...require('node:crypto').createHash('sha256').update(String(str)).digest()].map((b) => (b > 127 ? b - 256 : b)),
+      newBlob: (bytes, type) => ({ bytes: Uint8Array.from(bytes, (b) => b & 255), type, getBytes: () => bytes })
+    },
+    UrlFetchApp: {
+      fetch: (url, opts) => {
+        const code = pushStatus(url);
+        fetches.push({ url, opts, code });
+        return { getResponseCode: () => code };
+      }
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.map((h) => ({ getHandlerFunction: () => h })),
+      newTrigger: (h) => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => triggers.push(h) }) }) })
     },
     Session: { getScriptTimeZone: () => 'Europe/Kyiv' },
     ContentService: {
@@ -83,14 +109,14 @@ function loadGas({ legacyTabs = [], props: initialProps = {} } = {}) {
       createTextOutput: (s) => ({ body: s, setMimeType() { return this; } })
     },
     Logger: { log: () => {} },
-    console
+    console: { ...console, warn: () => {} }
   };
   vm.createContext(ctx);
-  for (const f of ['Db.gs', 'Legacy.gs', 'Code.gs']) {
+  for (const f of ['Db.gs', 'Legacy.gs', 'WebPush.gs', 'Push.gs', 'Code.gs']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
   }
   const call = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body);
-  return { ctx, active, call };
+  return { ctx, active, call, fetches, triggers, props };
 }
 
 module.exports = { loadGas };

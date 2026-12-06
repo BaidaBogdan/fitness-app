@@ -3,6 +3,7 @@ import { useWrites } from '../../api/hooks';
 import type { Bootstrap } from '../../api/types';
 import { todayLocal } from '../../lib/dates';
 import { type Draft, draftToPayload, lastPerformance, shouldGoUp } from '../../lib/workout';
+import { toast } from '../../components/Toast';
 import { ExerciseCard } from './ExerciseCard';
 import { loadRestPref, RestTimer } from './RestTimer';
 
@@ -35,6 +36,8 @@ export function SessionEditor({ data, draft, setDraft }: { data: Bootstrap; draf
     if (done < total && !confirm(`Виконано ${done} з ${total} підходів. Зберегти як є?`)) return;
     writes.saveSession(payload);
     setDraft(null);
+    window.scrollTo(0, 0);
+    toast((draft.existing ? 'Зміни збережено' : 'Тренування збережено 💪') + offlineNote());
   }
 
   function cancel() {
@@ -47,6 +50,7 @@ export function SessionEditor({ data, draft, setDraft }: { data: Bootstrap; draf
     if (!confirm('Видалити це тренування назавжди?')) return;
     writes.deleteSession(draft.session_id);
     setDraft(null);
+    toast('Тренування видалено' + offlineNote());
   }
 
   return (
@@ -109,3 +113,5 @@ export function SessionEditor({ data, draft, setDraft }: { data: Bootstrap; draf
     </div>
   );
 }
+
+const offlineNote = () => (navigator.onLine ? '' : ' · відправлю, коли буде мережа');

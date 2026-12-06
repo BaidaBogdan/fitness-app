@@ -15,7 +15,7 @@ test('setup створює вкладки, юзерів і токен; повт�
   assert.ok(w.token.length >= 32);
   assert.deepEqual(
     w.active.getSheets().map((s) => s.getName()).sort(),
-    ['BodyWeight', 'Exercises', 'Program', 'SessionExercises', 'Sessions', 'Sets', 'Users']
+    ['BodyWeight', 'Exercises', 'Program', 'PushSubs', 'SessionExercises', 'Sessions', 'Sets', 'Users']
   );
   assert.equal(w.ctx.setup(), w.token);
   assert.equal(w.api('users').data.length, 2);

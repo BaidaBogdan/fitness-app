@@ -26,3 +26,14 @@ export function signedPct(n: number | null | undefined) {
   if (n == null) return '';
   return `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;
 }
+
+/** Заглушка, поки вперше вантажаться дані. */
+export function Skeleton({ blocks = [56, 88, 140, 88] }: { blocks?: number[] }) {
+  return (
+    <div className="screen" aria-busy="true" aria-label="Завантаження">
+      {blocks.map((h, i) => (
+        <div key={i} className="skeleton" style={{ height: h }} />
+      ))}
+    </div>
+  );
+}

@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/ui';
 import { useMemo } from 'react';
 import { useApp, useBootstrap } from '../../api/hooks';
 import type { Bootstrap } from '../../api/types';
@@ -12,7 +13,7 @@ export function WorkoutScreen() {
   const { data } = useBootstrap();
   const [draft, setDraft] = useDraft(cfg.userId!);
 
-  if (!data) return <p className="muted center pad">Завантаження…</p>;
+  if (!data) return <Skeleton blocks={[44, 96, 96, 240]} />;
   if (draft) return <SessionEditor data={data} draft={draft} setDraft={setDraft} />;
 
   return (

@@ -10,7 +10,8 @@ var SCHEMA = {
   Sessions: ['session_id', 'user_id', 'date', 'workout', 'notes', 'source', 'created_at'],
   SessionExercises: ['session_id', 'exercise_id', 'order', 'plan_text', 'next_hint'],
   Sets: ['session_id', 'exercise_id', 'set_no', 'weight_kg', 'weight_note', 'value', 'done'],
-  BodyWeight: ['user_id', 'date', 'weight_kg', 'updated_at']
+  BodyWeight: ['user_id', 'date', 'weight_kg', 'updated_at'],
+  PushSubs: ['user_id', 'endpoint', 'p256dh', 'auth', 'remind_time', 'last_sent', 'created_at']
 };
 
 var NUMBER_COLUMNS = ['order', 'plan_sets', 'plan_target', 'set_no', 'weight_kg', 'value'];

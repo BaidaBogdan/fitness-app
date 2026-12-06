@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/ui';
 import { useMemo } from 'react';
 import { useApp, useBootstrap } from '../../api/hooks';
 import { kg, signedKg, Stat } from '../../components/ui';
@@ -8,8 +9,8 @@ import { summarizeWorkouts } from '../../lib/workoutStats';
 import type { Tab } from '../../App';
 import { loadDraft } from '../workout/draftStore';
 
-export function HomeScreen({ go }: { go: (t: Tab, exerciseId?: string | null) => void }) {
-  const { switchUser, cfg } = useApp();
+export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: string | null) => void; openSettings: () => void }) {
+  const { cfg } = useApp();
   const inProgress = loadDraft(cfg.userId!);
   const { data, isFetching, error, refetch } = useBootstrap();
   const today = todayLocal();
@@ -22,19 +23,14 @@ export function HomeScreen({ go }: { go: (t: Tab, exerciseId?: string | null) =>
   const volume = useMemo(() => (data ? weeklyVolume(data, today) : null), [data, today]);
   const prs = useMemo(() => (data ? recentPrs(data, today, 30) : []), [data, today]);
 
+  if (!data && !error) return <Skeleton />;
   if (!data) {
     return (
       <div className="screen center pad">
-        {error ? (
-          <>
-            <p className="error">{(error as Error).message}</p>
-            <button className="btn" onClick={() => refetch()}>
-              Спробувати ще
-            </button>
-          </>
-        ) : (
-          <p className="muted">Завантаження…</p>
-        )}
+        <p className="error">{(error as Error).message}</p>
+        <button className="btn" onClick={() => refetch()}>
+          Спробувати ще
+        </button>
       </div>
     );
   }
@@ -48,7 +44,7 @@ export function HomeScreen({ go }: { go: (t: Tab, exerciseId?: string | null) =>
           <p className="muted small">{formatWithWeekday(today)}</p>
           <h1>Привіт, {data.user.name}</h1>
         </div>
-        <button className="avatar" onClick={switchUser} aria-label="Змінити юзера">
+        <button className="avatar" onClick={openSettings} aria-label="Налаштування">
           {data.user.name.slice(0, 1).toUpperCase()}
         </button>
       </header>
@@ -64,7 +60,17 @@ export function HomeScreen({ go }: { go: (t: Tab, exerciseId?: string | null) =>
       </section>
 
       <section className="grid2">
-        <Stat label="Середня тижня" value={kg(weight.thisWeek?.avg, 2)} sub={signedKg(weight.weekDelta, 2) + ' до мин.'} />
+        <Stat
+          label="Середня тижня"
+          value={kg(weight.thisWeek?.avg, 2)}
+          sub={
+            weight.weekDelta != null
+              ? signedKg(weight.weekDelta, 2) + ' до мин.'
+              : weight.lastWeek
+                ? `минулого: ${kg(weight.lastWeek.avg, 2)}`
+                : ''
+          }
+        />
         <Stat label="Від старту" value={signedKg(weight.sinceStart)} sub={weight.start ? `старт ${kg(weight.start.weight_kg)}` : ''} />
       </section>
 

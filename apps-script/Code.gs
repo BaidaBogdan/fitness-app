@@ -14,7 +14,11 @@ var ACTIONS = {
   upsertWeight: actionUpsertWeight,
   deleteWeight: actionDeleteWeight,
   upsertExercise: actionUpsertExercise,
-  saveProgram: actionSaveProgram
+  saveProgram: actionSaveProgram,
+  pushKey: actionPushKey,
+  subscribePush: actionSubscribePush,
+  unsubscribePush: actionUnsubscribePush,
+  testPush: actionTestPush
 };
 
 // ---------- entry points ----------
@@ -35,7 +39,7 @@ function doPost(e) {
   }
 }
 
-/** Запустити один раз з редактора: створює вкладки, юзерів і токен. */
+/** Запустити з редактора (і після оновлення коду): вкладки, юзери, токен, ключі й тригер нагадувань. */
 function setup() {
   ensureSchema();
   if (!readTable('Users').length) {
@@ -47,6 +51,8 @@ function setup() {
     token = Utilities.getUuid().replace(/-/g, '');
     props.setProperty('API_TOKEN', token);
   }
+  vapidKeys();
+  ensurePushTrigger();
   Logger.log('Готово. API_TOKEN: ' + token);
   return token;
 }
