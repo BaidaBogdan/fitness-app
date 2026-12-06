@@ -5,9 +5,11 @@ import { diffDays, formatWithWeekday, todayLocal } from '../../lib/dates';
 import { summarize } from '../../lib/weightMetrics';
 import { summarizeWorkouts } from '../../lib/workoutStats';
 import type { Tab } from '../../App';
+import { loadDraft } from '../workout/draftStore';
 
 export function HomeScreen({ go }: { go: (t: Tab) => void }) {
-  const { switchUser } = useApp();
+  const { switchUser, cfg } = useApp();
+  const inProgress = loadDraft(cfg.userId!);
   const { data, isFetching, error, refetch } = useBootstrap();
   const today = todayLocal();
 
@@ -65,8 +67,10 @@ export function HomeScreen({ go }: { go: (t: Tab) => void }) {
 
       <section className="card cta" onClick={() => go('workout')}>
         <div>
-          <h2>Наступне тренування</h2>
-          <p className="big">{workouts.next ? `Тренування ${workouts.next}` : 'Немає програми'}</p>
+          <h2>{inProgress ? 'Тренування триває' : 'Наступне тренування'}</h2>
+          <p className="big">
+            {inProgress ? `Продовжити ${inProgress.workout}` : workouts.next ? `Тренування ${workouts.next}` : 'Немає програми'}
+          </p>
           {workouts.last && (
             <p className="muted small">
               Останнє: {workouts.last.workout} · {formatWithWeekday(workouts.last.date)}

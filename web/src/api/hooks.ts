@@ -1,9 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import type { SessionPayload } from '../lib/workout';
 import type { Api, Config } from './client';
-import type { Bootstrap, BodyWeightRow } from './types';
+import { applyOutbox, type Outbox } from './outbox';
+import type { Bootstrap } from './types';
 
-export const AppContext = createContext<{ cfg: Config; api: Api; logout: () => void; switchUser: () => void } | null>(null);
+export const AppContext = createContext<{
+  cfg: Config;
+  api: Api;
+  outbox: Outbox;
+  logout: () => void;
+  switchUser: () => void;
+} | null>(null);
 
 export function useApp() {
   const ctx = useContext(AppContext);
@@ -11,7 +19,7 @@ export function useApp() {
   return ctx;
 }
 
-const snapshotKey = (userId: string) => `fitness.snapshot.${userId}`;
+export const snapshotKey = (userId: string) => `fitness.snapshot.${userId}`;
 
 function readSnapshot(userId: string): Bootstrap | undefined {
   try {
@@ -21,11 +29,19 @@ function readSnapshot(userId: string): Bootstrap | undefined {
   }
 }
 
-/** Усі дані юзера. Останній знімок з localStorage показується одразу (швидкий старт, офлайн). */
+export function useOutboxState() {
+  const { outbox } = useApp();
+  return useSyncExternalStore(outbox.subscribe, outbox.getState);
+}
+
+/**
+ * Усі дані юзера = останні дані з сервера + ще не відправлені зміни з черги.
+ * Знімок з localStorage показується одразу (швидкий старт, офлайн).
+ */
 export function useBootstrap() {
   const { cfg, api } = useApp();
   const userId = cfg.userId!;
-  return useQuery({
+  const query = useQuery({
     queryKey: ['bootstrap', userId],
     queryFn: async () => {
       const data = await api.bootstrap();
@@ -36,53 +52,20 @@ export function useBootstrap() {
     initialDataUpdatedAt: 0,
     staleTime: 60_000
   });
+  const { items } = useOutboxState();
+  const data = useMemo(() => (query.data ? applyOutbox(query.data, items, userId) : undefined), [query.data, items, userId]);
+  return { ...query, data };
 }
 
-function useBootstrapUpdater() {
-  const qc = useQueryClient();
-  const { cfg } = useApp();
-  const key = ['bootstrap', cfg.userId];
-  return {
-    key,
-    qc,
-    update: (fn: (b: Bootstrap) => Bootstrap) => {
-      const prev = qc.getQueryData<Bootstrap>(key);
-      if (prev) {
-        const next = fn(prev);
-        qc.setQueryData(key, next);
-        localStorage.setItem(snapshotKey(cfg.userId!), JSON.stringify(next));
-      }
-      return prev;
-    }
-  };
-}
-
-const withoutDate = (rows: BodyWeightRow[], date: string) => rows.filter((r) => r.date !== date);
-
-export function useUpsertWeight() {
-  const { api, cfg } = useApp();
-  const { update, qc, key } = useBootstrapUpdater();
-  return useMutation({
-    mutationFn: ({ date, kg }: { date: string; kg: number }) => api.upsertWeight(date, kg),
-    onMutate: ({ date, kg }) => {
-      const prev = update((b) => ({
-        ...b,
-        bodyWeight: [...withoutDate(b.bodyWeight, date), { user_id: cfg.userId!, date, weight_kg: kg, updated_at: '' }]
-      }));
-      return { prev };
-    },
-    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: key })
-  });
-}
-
-export function useDeleteWeight() {
-  const { api } = useApp();
-  const { update, qc, key } = useBootstrapUpdater();
-  return useMutation({
-    mutationFn: (date: string) => api.deleteWeight(date),
-    onMutate: (date) => ({ prev: update((b) => ({ ...b, bodyWeight: withoutDate(b.bodyWeight, date) })) }),
-    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: key })
-  });
+export function useWrites() {
+  const { outbox } = useApp();
+  return useMemo(
+    () => ({
+      upsertWeight: (date: string, weight_kg: number) => outbox.enqueue({ kind: 'upsertWeight', date, weight_kg }),
+      deleteWeight: (date: string) => outbox.enqueue({ kind: 'deleteWeight', date }),
+      saveSession: (payload: SessionPayload) => outbox.enqueue({ kind: 'saveSession', payload }),
+      deleteSession: (session_id: string) => outbox.enqueue({ kind: 'deleteSession', session_id })
+    }),
+    [outbox]
+  );
 }

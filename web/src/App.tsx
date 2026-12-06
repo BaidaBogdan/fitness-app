@@ -1,7 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { type Config, createApi, loadConfig, saveConfig } from './api/client';
-import { AppContext } from './api/hooks';
+import { AppContext, snapshotKey } from './api/hooks';
+import { applyOp, createOutbox } from './api/outbox';
+import type { Bootstrap } from './api/types';
+import { SyncBadge } from './components/SyncBadge';
+import { hasDraft } from './features/workout/draftStore';
+import { WorkoutScreen } from './features/workout/WorkoutScreen';
 import { HomeScreen } from './features/home/HomeScreen';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { WeightScreen } from './features/weight/WeightScreen';
@@ -52,14 +57,42 @@ export default function App() {
 
 function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void; logout: () => void }) {
   const api = useMemo(() => createApi(cfg), [cfg]);
-  const [tab, setTab] = useState<Tab>('home');
+  const qc = useQueryClient();
+  const outbox = useMemo(() => {
+    const key = ['bootstrap', cfg.userId];
+    return createOutbox(cfg, {
+      onItemSynced: (op) => {
+        const prev = qc.getQueryData<Bootstrap>(key);
+        if (!prev) return;
+        const next = applyOp(prev, op, cfg.userId!);
+        qc.setQueryData(key, next);
+        localStorage.setItem(snapshotKey(cfg.userId!), JSON.stringify(next));
+      },
+      onSynced: () => void qc.invalidateQueries({ queryKey: key })
+    });
+  }, [cfg, qc]);
+  const [tab, setTab] = useState<Tab>(() => (hasDraft(cfg.userId!) ? 'workout' : 'home'));
+
+  // досилаємо чергу: при старті, при появі мережі, при поверненні в апку
+  useEffect(() => {
+    const flush = () => void outbox.flush();
+    const onVisible = () => document.visibilityState === 'visible' && flush();
+    flush();
+    window.addEventListener('online', flush);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', flush);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [outbox]);
 
   return (
-    <AppContext.Provider value={{ cfg, api, logout, switchUser }}>
+    <AppContext.Provider value={{ cfg, api, outbox, logout, switchUser }}>
       <main className="content">
+        <SyncBadge />
         {tab === 'home' && <HomeScreen go={setTab} />}
         {tab === 'weight' && <WeightScreen />}
-        {tab === 'workout' && <Placeholder title="Тренування" text="Запис тренувань — наступний етап." />}
+        {tab === 'workout' && <WorkoutScreen />}
         {tab === 'progress' && <Placeholder title="Прогрес" text="Графіки прогресії вправ — етап 4." />}
       </main>
       <nav className="tabbar">

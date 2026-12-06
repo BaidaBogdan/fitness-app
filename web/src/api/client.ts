@@ -1,4 +1,4 @@
-import type { Bootstrap, BodyWeightRow, User } from './types';
+import type { Bootstrap, User } from './types';
 
 export interface Config {
   apiUrl: string;
@@ -50,10 +50,7 @@ export async function call<T>(cfg: Pick<Config, 'apiUrl' | 'token'>, action: str
 export function createApi(cfg: Config) {
   const userId = cfg.userId!;
   return {
-    bootstrap: () => call<Bootstrap>(cfg, 'bootstrap', { user_id: userId }),
-    upsertWeight: (date: string, weight_kg: number) =>
-      call<BodyWeightRow>(cfg, 'upsertWeight', { user_id: userId, date, weight_kg }),
-    deleteWeight: (date: string) => call<{ deleted: boolean }>(cfg, 'deleteWeight', { user_id: userId, date })
+    bootstrap: () => call<Bootstrap>(cfg, 'bootstrap', { user_id: userId })
   };
 }
 

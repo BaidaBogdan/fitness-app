@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useBootstrap, useDeleteWeight, useUpsertWeight } from '../../api/hooks';
+import { useBootstrap, useWrites } from '../../api/hooks';
 import { kg, signedKg, signedPct, Stat } from '../../components/ui';
 import { addDays, formatShort, formatWithWeekday, todayLocal } from '../../lib/dates';
 import { round2, sortByDate, summarize, weeklyStats, type WeightEntry } from '../../lib/weightMetrics';
@@ -119,8 +119,7 @@ function WeightEntryCard({
   setDate: (d: string) => void;
   today: string;
 }) {
-  const upsert = useUpsertWeight();
-  const del = useDeleteWeight();
+  const writes = useWrites();
   const existing = entries.find((e) => e.date === date);
   // дефолт: значення за цю дату, інакше останнє відоме до неї
   const fallback = useMemo(() => sortByDate(entries.filter((e) => e.date < date)).pop()?.weight_kg, [entries, date]);
@@ -142,10 +141,8 @@ function WeightEntryCard({
 
   function save() {
     if (!valid) return;
-    upsert.mutate(
-      { date, kg: Math.round(num * 100) / 100 },
-      { onSuccess: () => setSaved(true) }
-    );
+    writes.upsertWeight(date, Math.round(num * 100) / 100);
+    setSaved(true);
   }
 
   return (
@@ -184,15 +181,13 @@ function WeightEntryCard({
         </button>
       </div>
 
-      <button className="btn primary" disabled={!valid || upsert.isPending} onClick={save}>
-        {upsert.isPending ? 'Зберігаю…' : saved ? '✓ Збережено' : existing ? 'Оновити' : 'Зберегти'}
+      <button className="btn primary" disabled={!valid} onClick={save}>
+        {saved ? '✓ Збережено' : existing ? 'Оновити' : 'Зберегти'}
       </button>
-      {upsert.isError && <p className="error">{(upsert.error as Error).message}</p>}
       {existing && (
         <button
           className="btn link danger"
-          disabled={del.isPending}
-          onClick={() => confirm(`Видалити вагу за ${formatShort(date)}?`) && del.mutate(date)}
+          onClick={() => confirm(`Видалити вагу за ${formatShort(date)}?`) && writes.deleteWeight(date)}
         >
           Видалити запис
         </button>
