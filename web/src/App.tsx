@@ -8,6 +8,7 @@ import { SyncBadge } from './components/SyncBadge';
 import { hasDraft } from './features/workout/draftStore';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
 import { HomeScreen } from './features/home/HomeScreen';
+import { ProgressScreen } from './features/progress/ProgressScreen';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { WeightScreen } from './features/weight/WeightScreen';
 
@@ -72,6 +73,17 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
     });
   }, [cfg, qc]);
   const [tab, setTab] = useState<Tab>(() => (hasDraft(cfg.userId!) ? 'workout' : 'home'));
+  // відкрита вправа у «Прогресі»; ключ скидає екран при переході з вкладки
+  const [openExercise, setOpenExercise] = useState<string | null>(null);
+  const [progressKey, setProgressKey] = useState(0);
+  const goTab = (t: Tab, exerciseId: string | null = null) => {
+    if (t === 'progress') {
+      setOpenExercise(exerciseId);
+      setProgressKey((k) => k + 1);
+    }
+    setTab(t);
+    window.scrollTo(0, 0);
+  };
 
   // досилаємо чергу: при старті, при появі мережі, при поверненні в апку
   useEffect(() => {
@@ -90,14 +102,14 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
     <AppContext.Provider value={{ cfg, api, outbox, logout, switchUser }}>
       <main className="content">
         <SyncBadge />
-        {tab === 'home' && <HomeScreen go={setTab} />}
+        {tab === 'home' && <HomeScreen go={goTab} />}
         {tab === 'weight' && <WeightScreen />}
         {tab === 'workout' && <WorkoutScreen />}
-        {tab === 'progress' && <Placeholder title="Прогрес" text="Графіки прогресії вправ — етап 4." />}
+        {tab === 'progress' && <ProgressScreen key={progressKey} initialExercise={openExercise} />}
       </main>
       <nav className="tabbar">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => goTab(t.id)}>
             <span className="tab-icon">{t.icon}</span>
             <span>{t.label}</span>
           </button>
@@ -107,13 +119,3 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
   );
 }
 
-function Placeholder({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="screen">
-      <header className="screen-header">
-        <h1>{title}</h1>
-      </header>
-      <p className="muted center pad">{text}</p>
-    </div>
-  );
-}

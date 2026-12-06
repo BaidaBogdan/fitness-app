@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { useApp, useBootstrap } from '../../api/hooks';
 import { kg, signedKg, Stat } from '../../components/ui';
-import { diffDays, formatWithWeekday, todayLocal } from '../../lib/dates';
+import { diffDays, formatShort, formatWithWeekday, todayLocal } from '../../lib/dates';
+import { formatMetric, METRIC_LABEL, recentPrs, weeklyVolume } from '../../lib/progress';
 import { summarize } from '../../lib/weightMetrics';
 import { summarizeWorkouts } from '../../lib/workoutStats';
 import type { Tab } from '../../App';
 import { loadDraft } from '../workout/draftStore';
 
-export function HomeScreen({ go }: { go: (t: Tab) => void }) {
+export function HomeScreen({ go }: { go: (t: Tab, exerciseId?: string | null) => void }) {
   const { switchUser, cfg } = useApp();
   const inProgress = loadDraft(cfg.userId!);
   const { data, isFetching, error, refetch } = useBootstrap();
@@ -18,6 +19,8 @@ export function HomeScreen({ go }: { go: (t: Tab) => void }) {
     [data, today]
   );
   const workouts = useMemo(() => summarizeWorkouts(data?.sessions ?? [], data?.program ?? [], today), [data, today]);
+  const volume = useMemo(() => (data ? weeklyVolume(data, today) : null), [data, today]);
+  const prs = useMemo(() => (data ? recentPrs(data, today, 30) : []), [data, today]);
 
   if (!data) {
     return (
@@ -82,9 +85,37 @@ export function HomeScreen({ go }: { go: (t: Tab) => void }) {
       </section>
 
       <section className="grid2">
-        <Stat label="Тренувань цього тижня" value={workouts.thisWeek} />
-        <Stat label="За 30 днів" value={workouts.last30} />
+        <Stat label="Тренувань цього тижня" value={workouts.thisWeek} sub={`за 30 днів: ${workouts.last30}`} />
+        <Stat
+          label="Тоннаж тижня"
+          value={`${(volume?.thisWeek ?? 0).toLocaleString('uk')} кг`}
+          sub={`минулого: ${(volume?.lastWeek ?? 0).toLocaleString('uk')} кг`}
+        />
       </section>
+
+      {prs.length > 0 && (
+        <section className="card">
+          <h2>🏆 Рекорди за 30 днів</h2>
+          <ul className="pr-list">
+            {prs.slice(0, 6).map((p) => (
+              <li key={p.exercise.exercise_id} onClick={() => go('progress', p.exercise.exercise_id)}>
+                <span className="pr-main">
+                  <span>{p.exercise.name}</span>
+                  <span className="muted small">
+                    {METRIC_LABEL[p.metric]}: {formatMetric(p.metric, p.previous, p.kind)} → <b className="val">{formatMetric(p.metric, p.value, p.kind)}</b>
+                  </span>
+                </span>
+                <span className="muted small nowrap">{formatShort(p.date)}</span>
+              </li>
+            ))}
+          </ul>
+          {prs.length > 6 && (
+            <button className="btn link" onClick={() => go('progress')}>
+              Усі вправи ›
+            </button>
+          )}
+        </section>
+      )}
     </div>
   );
 }
