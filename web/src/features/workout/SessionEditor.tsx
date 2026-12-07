@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useWrites } from '../../api/hooks';
 import type { Bootstrap } from '../../api/types';
 import { todayLocal } from '../../lib/dates';
-import { addToDraft, type Draft, draftToPayload, lastPerformance, missingFromTemplate, shouldGoUp } from '../../lib/workout';
+import { addToDraft, autoUpHint, type Draft, draftToPayload, missingFromTemplate, recentPerformances, shouldGoUp } from '../../lib/workout';
 import { ExerciseForm } from '../program/ExerciseForm';
 import { ExercisePicker } from '../program/ExercisePicker';
 import { toast } from '../../components/Toast';
@@ -16,12 +16,12 @@ export function SessionEditor({ data, draft, setDraft }: { data: Bootstrap; draf
   const ids = draft.exercises.map((e) => e.exercise_id).join(',');
 
   const meta = useMemo(() => new Map(data.exercises.map((e) => [e.exercise_id, e])), [data.exercises]);
-  const lasts = useMemo(
+  const history = useMemo(
     () =>
       new Map(
         draft.exercises.map((ex) => [
           ex.exercise_id,
-          lastPerformance(data, ex.exercise_id, { before: draft.date, excludeSessionId: draft.session_id })
+          recentPerformances(data, ex.exercise_id, { before: draft.date, excludeSessionId: draft.session_id }, 2)
         ])
       ),
     // історія не змінюється під час тренування; дата — може
@@ -80,14 +80,17 @@ export function SessionEditor({ data, draft, setDraft }: { data: Bootstrap; draf
 
       {draft.exercises.map((ex, i) => {
         const m = meta.get(ex.exercise_id);
-        const last = lasts.get(ex.exercise_id) ?? null;
+        const recent = history.get(ex.exercise_id) ?? [];
+        const last = recent[0] ?? null;
+        const goUp = shouldGoUp(last);
         return (
           <ExerciseCard
             key={ex.exercise_id}
             ex={ex}
             meta={m}
             last={last}
-            goUp={shouldGoUp(last)}
+            goUp={goUp}
+            autoUp={goUp ? null : autoUpHint(recent, ex, m?.unit ?? 'reps')}
             onChange={(next) => setDraft({ ...draft, exercises: draft.exercises.map((e, j) => (j === i ? next : e)) })}
             onSetDone={() => setRestEnd(Date.now() + loadRestPref() * 1000)}
             onRemove={ex.added && !ex.sets.some((s) => s.done) ? () => setDraft({ ...draft, exercises: draft.exercises.filter((_, j) => j !== i) }) : undefined}

@@ -17,23 +17,46 @@ export function pushSupport(): PushSupport {
   return { ok: true };
 }
 
-export interface PushPrefs {
+export interface WorkoutReminder {
   enabled: boolean;
   time: string;
+  /** ISO-дні тижня: 1 = пн … 7 = нд */
+  days: number[];
+  /** нагадати, якщо від останнього тренування минуло стільки днів (0 — ні) */
+  gap: number;
 }
+
+export interface PushPrefs {
+  /** нагадування про зважування */
+  enabled: boolean;
+  time: string;
+  workout: WorkoutReminder;
+}
+
+const DEFAULTS: PushPrefs = {
+  enabled: false,
+  time: '08:30',
+  workout: { enabled: false, time: '18:00', days: [], gap: 3 }
+};
 
 const prefsKey = (userId: string) => `fitness.push.${userId}`;
 
 export function loadPushPrefs(userId: string): PushPrefs {
   try {
-    return { enabled: false, time: '08:30', ...JSON.parse(localStorage.getItem(prefsKey(userId)) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(prefsKey(userId)) || '{}') as Partial<PushPrefs>;
+    return { ...DEFAULTS, ...saved, workout: { ...DEFAULTS.workout, ...saved.workout } };
   } catch {
-    return { enabled: false, time: '08:30' };
+    return DEFAULTS;
   }
 }
 
 function savePushPrefs(userId: string, p: PushPrefs) {
   localStorage.setItem(prefsKey(userId), JSON.stringify(p));
+}
+
+/** Помилка в налаштуваннях тренування, через яку їх не можна ввімкнути. */
+export function workoutPrefsError(w: WorkoutReminder): string {
+  return w.enabled && !w.days.length && !w.gap ? 'Обери дні тижня або перерву' : '';
 }
 
 function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
@@ -46,38 +69,42 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return reg.pushManager.getSubscription();
 }
 
-/** Дозвіл → підписка → збереження на сервері. Викликати з обробника тапу (вимога iOS). */
-export async function enablePush(cfg: Config, time: string): Promise<PushPrefs> {
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('Сповіщення не дозволено. Увімкни їх у Параметри → Сповіщення → Fitness.');
-  const { publicKey } = await call<{ publicKey: string }>(cfg, 'pushKey');
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-  await call(cfg, 'subscribePush', {
-    user_id: cfg.userId,
-    subscription: sub.toJSON(),
-    remind_time: time,
-    app_url: location.origin + location.pathname
-  });
-  const prefs = { enabled: true, time };
-  savePushPrefs(cfg.userId!, prefs);
-  return prefs;
-}
-
-export async function disablePush(cfg: Config): Promise<PushPrefs> {
-  const sub = await currentSubscription();
-  if (sub) {
-    await call(cfg, 'unsubscribePush', { user_id: cfg.userId, endpoint: sub.endpoint });
-    await sub.unsubscribe();
+/**
+ * Застосовує налаштування: обидва вимкнено → відписка; інакше дозвіл → підписка → збереження на сервері.
+ * Перше ввімкнення викликати з обробника тапу (вимога iOS).
+ */
+export async function applyPushPrefs(cfg: Config, next: PushPrefs): Promise<PushPrefs> {
+  const err = workoutPrefsError(next.workout);
+  if (err) throw new Error(err);
+  if (!next.enabled && !next.workout.enabled) {
+    const sub = await currentSubscription();
+    if (sub) {
+      await call(cfg, 'unsubscribePush', { user_id: cfg.userId, endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+  } else {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Сповіщення не дозволено. Увімкни їх у Параметри → Сповіщення → Fitness.');
+    const { publicKey } = await call<{ publicKey: string }>(cfg, 'pushKey');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+    const w = next.workout;
+    await call(cfg, 'subscribePush', {
+      user_id: cfg.userId,
+      subscription: sub.toJSON(),
+      remind_time: next.time,
+      weigh: next.enabled,
+      workout: w.enabled ? { time: w.time, days: w.days, gap: w.gap } : null,
+      app_url: location.origin + location.pathname
+    });
   }
-  const prefs = { ...loadPushPrefs(cfg.userId!), enabled: false };
-  savePushPrefs(cfg.userId!, prefs);
-  return prefs;
+  savePushPrefs(cfg.userId!, next);
+  return next;
 }
 
-export async function testPush(cfg: Config): Promise<void> {
+export async function testPush(cfg: Config, kind: 'weigh' | 'workout' = 'weigh'): Promise<void> {
   const sub = await currentSubscription();
   if (!sub) throw new Error('Пристрій не підписаний — увімкни нагадування ще раз');
-  await call(cfg, 'testPush', { user_id: cfg.userId, endpoint: sub.endpoint });
+  await call(cfg, 'testPush', { user_id: cfg.userId, endpoint: sub.endpoint, kind });
 }

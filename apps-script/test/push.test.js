@@ -137,3 +137,84 @@ test('валідація підписки і відписка', () => {
   assert.equal(w.ctx.readTable('PushSubs').length, 0);
   assert.equal(w.api('testPush', { user_id: 'u1', endpoint: dev.subscription.endpoint }).ok, false);
 });
+
+// ---------- нагадування про тренування ----------
+
+function trainingWorld() {
+  const w = world();
+  const ex = w.api('upsertExercise', { user_id: 'u1', exercise: { name: 'Присід', unit: 'reps' } }).data;
+  for (const t of ['А', 'Б']) {
+    w.api('saveProgram', { user_id: 'u1', workout: t, items: [{ exercise_id: ex.exercise_id, plan_sets: 3, plan_target: 12, plan_text: '3×12' }] });
+  }
+  const train = (date, workout = 'А') =>
+    w.api('saveSession', {
+      user_id: 'u1',
+      session: { session_id: `s-${date}`, date, workout, notes: '' },
+      exercises: [{ exercise_id: ex.exercise_id, order: 1, plan_text: '3×12', next_hint: '', sets: [{ set_no: 1, weight_kg: 20, weight_note: '', value: 12, done: true }] }]
+    });
+  return { w, train };
+}
+
+test('тренування: у обрані дні о заданий час, якщо сьогодні ще не тренувались', () => {
+  const { w, train } = trainingWorld();
+  const dev = device();
+  // 2026-12-07 — понеділок
+  const r = w.api('subscribePush', { user_id: 'u1', subscription: dev.subscription, weigh: false, workout: { time: '18:00', days: [1, 3, 5], gap: 0 } });
+  assert.equal(r.ok, true, r.error);
+  train('2026-12-04', 'А');
+
+  assert.equal(w.ctx.sendDueReminders(at('08:30')), 0, 'вагу вимкнено');
+  assert.equal(w.ctx.sendDueReminders(at('17:55')), 0);
+  assert.equal(w.ctx.sendDueReminders(at('18:00')), 1);
+  const msg = decrypt(w.fetches[0].opts.payload.bytes, dev);
+  assert.match(msg.title, /тренуватись/);
+  assert.equal(msg.body, 'Останнє тренування А — 3 дні тому. Наступне — Б.');
+  assert.equal(msg.url, './?open=workout');
+  assert.equal(w.ctx.sendDueReminders(at('18:05')), 0, 'раз на день');
+
+  assert.equal(w.ctx.sendDueReminders(at('18:00', '2026-12-08')), 0, 'вівторок не обрано');
+  train('2026-12-09', 'Б');
+  assert.equal(w.ctx.sendDueReminders(at('18:00', '2026-12-09')), 0, 'у середу вже потренувались');
+});
+
+test('тренування: перерва 3+ дні', () => {
+  const { w, train } = trainingWorld();
+  w.api('subscribePush', { user_id: 'u1', subscription: device().subscription, weigh: false, workout: { time: '10:00', days: [], gap: 3 } });
+  train('2026-12-05');
+  assert.equal(w.ctx.sendDueReminders(at('10:00', '2026-12-07')), 0, '2 дні — ще рано');
+  assert.equal(w.ctx.sendDueReminders(at('10:00', '2026-12-08')), 1, '3 дні — нагадати');
+  assert.equal(w.ctx.sendDueReminders(at('10:00', '2026-12-09')), 1, 'і далі щодня, поки не потренуєшся');
+  train('2026-12-10');
+  assert.equal(w.ctx.sendDueReminders(at('10:00', '2026-12-10')), 0);
+});
+
+test('вага і тренування на одному пристрої — незалежно', () => {
+  const { w } = trainingWorld();
+  w.api('subscribePush', { user_id: 'u1', subscription: device().subscription, remind_time: '08:30', workout: { time: '08:30', days: [1], gap: 0 } });
+  assert.equal(w.ctx.sendDueReminders(at('08:30')), 2);
+  assert.deepEqual(w.fetches.map((f) => f.url).length, 2);
+  assert.equal(w.ctx.sendDueReminders(at('08:40')), 0);
+  const row = w.ctx.readTable('PushSubs')[0];
+  assert.equal(row.last_sent, '2026-12-07');
+  assert.equal(row.last_workout_sent, '2026-12-07');
+});
+
+test('тренування: валідація налаштувань і тестовий пуш', () => {
+  const { w } = trainingWorld();
+  const dev = device();
+  const sub = (workout, extra = {}) => w.api('subscribePush', { user_id: 'u1', subscription: dev.subscription, workout, ...extra });
+  assert.equal(sub({ time: '25:00', days: [1] }).ok, false);
+  assert.equal(sub({ time: '18:00', days: [0] }).ok, false);
+  assert.equal(sub({ time: '18:00', days: [], gap: 0 }).ok, false, 'ні днів, ні перерви');
+  assert.equal(sub({ time: '18:00', days: [1], gap: 30 }).ok, false);
+  assert.equal(sub(null, { weigh: false }).ok, false, 'нічого не увімкнено');
+  assert.deepEqual(sub({ time: '18:00', days: [5, 1, 1], gap: 2 }).data.workout, { time: '18:00', days: [1, 5], gap: 2 });
+  const r = w.api('testPush', { user_id: 'u1', endpoint: dev.subscription.endpoint, kind: 'workout' });
+  assert.equal(r.ok, true, r.error);
+  assert.match(decrypt(w.fetches[0].opts.payload.bytes, dev).body, /Час потренуватись|Наступне — А/);
+  // старий клієнт без workout — нагадування про тренування вимикаються, вага лишається
+  sub(undefined);
+  const row = w.ctx.readTable('PushSubs')[0];
+  assert.equal(row.workout_time, '');
+  assert.equal(row.weigh_off, false);
+});

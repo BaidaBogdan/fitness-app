@@ -11,11 +11,12 @@ var SCHEMA = {
   SessionExercises: ['session_id', 'exercise_id', 'order', 'plan_text', 'next_hint'],
   Sets: ['session_id', 'exercise_id', 'set_no', 'weight_kg', 'weight_note', 'value', 'done'],
   BodyWeight: ['user_id', 'date', 'weight_kg', 'updated_at'],
-  PushSubs: ['user_id', 'endpoint', 'p256dh', 'auth', 'remind_time', 'last_sent', 'created_at']
+  PushSubs: ['user_id', 'endpoint', 'p256dh', 'auth', 'remind_time', 'last_sent', 'created_at',
+    'weigh_off', 'workout_time', 'workout_days', 'workout_gap', 'last_workout_sent']
 };
 
-var NUMBER_COLUMNS = ['order', 'plan_sets', 'plan_target', 'set_no', 'weight_kg', 'value'];
-var BOOL_COLUMNS = ['per_side', 'active', 'done'];
+var NUMBER_COLUMNS = ['order', 'plan_sets', 'plan_target', 'set_no', 'weight_kg', 'value', 'workout_gap'];
+var BOOL_COLUMNS = ['per_side', 'active', 'done', 'weigh_off'];
 
 function db() {
   return SpreadsheetApp.getActiveSpreadsheet();

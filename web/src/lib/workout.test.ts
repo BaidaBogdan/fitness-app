@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import type { Bootstrap } from '../api/types';
-import { buildDraft, draftFromSession, draftToPayload, formatSets, lastPerformance, sessionStats, shouldGoUp } from './workout';
+import { autoUpHint, buildDraft, draftFromSession, draftToPayload, formatSets, lastPerformance, parsePlan, recentPerformances, sessionStats, shouldGoUp } from './workout';
 
 // Реальна історія з тестового знімка старої таблиці, прогнана через бекенд-код.
 const require = createRequire(import.meta.url);
@@ -49,6 +49,57 @@ describe('shouldGoUp', () => {
     const l = lastPerformance(b, ex('Хаммери').exercise_id)!;
     expect(l.next_hint).toBe('up');
     expect(shouldGoUp(l)).toBe(true);
+  });
+});
+
+describe('parsePlan', () => {
+  it('повтори, секунди, на ногу', () => {
+    expect(parsePlan('3×15')).toEqual({ sets: 3, target: 15 });
+    expect(parsePlan('3×45 с')).toEqual({ sets: 3, target: 45 });
+    expect(parsePlan('4x10 на ногу')).toEqual({ sets: 4, target: 10 });
+  });
+  it('без цілі — null', () => {
+    expect(parsePlan('3 підх.')).toBeNull();
+    expect(parsePlan('')).toBeNull();
+  });
+});
+
+describe('autoUpHint', () => {
+  const perf = (weight: number, values: number[], plan_text = '3×12', next_hint = '') => ({
+    session_id: 's', date: '2026-12-01', plan_text, next_hint,
+    sets: values.map((value) => ({ weight_kg: weight, weight_note: '', value }))
+  });
+  const noPlan = { plan_sets: null, plan_target: null };
+
+  it('план виконано двічі на тій самій вазі → +2.5 кг', () => {
+    expect(autoUpHint([perf(20, [12, 12, 12]), perf(20, [12, 13, 12])], noPlan, 'reps')).toEqual({ kind: 'weight', from: 20, to: 22.5, step: 2.5 });
+  });
+  it('легкі гантелі → +1 кг', () => {
+    expect(autoUpHint([perf(6, [12, 12, 12]), perf(6, [12, 12, 12])], noPlan, 'reps')).toMatchObject({ to: 7, step: 1 });
+  });
+  it('лише один раз — ні', () => {
+    expect(autoUpHint([perf(20, [12, 12, 12])], noPlan, 'reps')).toBeNull();
+    expect(autoUpHint([perf(20, [12, 12, 12]), perf(20, [12, 11, 10])], noPlan, 'reps')).toBeNull();
+  });
+  it('недобрані підходи — ні', () => {
+    expect(autoUpHint([perf(20, [12, 12]), perf(20, [12, 12, 12])], noPlan, 'reps')).toBeNull();
+  });
+  it('вагу вже підняли — ні', () => {
+    expect(autoUpHint([perf(22.5, [12, 12, 12]), perf(20, [12, 12, 12])], noPlan, 'reps')).toBeNull();
+  });
+  it('без ваги — більше повторів; на час — довше', () => {
+    expect(autoUpHint([perf(0, [15, 15, 15], '3×15'), perf(0, [15, 15, 15], '3×15')], noPlan, 'reps')).toEqual({ kind: 'reps' });
+    expect(autoUpHint([perf(0, [45, 50, 45], '3×45 с'), perf(0, [45, 45, 45], '3×45 с')], noPlan, 'sec')).toEqual({ kind: 'sec' });
+  });
+  it('план із шаблону, якщо в історії тексту немає', () => {
+    const fb = { plan_sets: 3, plan_target: 10 };
+    expect(autoUpHint([perf(30, [10, 10, 10], ''), perf(30, [10, 10, 10], '')], fb, 'reps')).toMatchObject({ to: 32.5 });
+    expect(autoUpHint([perf(30, [10, 10, 10], ''), perf(30, [10, 10, 10], '')], noPlan, 'reps')).toBeNull();
+  });
+  it('recentPerformances: найсвіжіше першим', () => {
+    const r = recentPerformances(b, ex('Румунська тяга зі штангою').exercise_id, {}, 2);
+    expect(r).toHaveLength(2);
+    expect(r[0].date > r[1].date).toBe(true);
   });
 });
 

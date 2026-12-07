@@ -1,19 +1,21 @@
 import type { Exercise } from '../../api/types';
 import { formatShort } from '../../lib/dates';
-import { type DraftExercise, type DraftSet, formatSets, type LastPerformance, parseNum } from '../../lib/workout';
+import { type AutoUp, type DraftExercise, type DraftSet, formatSets, type LastPerformance, parseNum } from '../../lib/workout';
 
 interface Props {
   ex: DraftExercise;
   meta: Exercise | undefined;
   last: LastPerformance | null;
   goUp: boolean;
+  /** автоматична підказка (план виконано двічі поспіль); показується, лише коли нема ручного «Ап» */
+  autoUp?: AutoUp | null;
   onChange: (ex: DraftExercise) => void;
   onSetDone: () => void;
   /** прибрати вправу з тренування (лише для доданих вручну й ще не виконаних) */
   onRemove?: () => void;
 }
 
-export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone, onRemove }: Props) {
+export function ExerciseCard({ ex, meta, last, goUp, autoUp, onChange, onSetDone, onRemove }: Props) {
   const unit = meta?.unit ?? 'reps';
   const doneCount = ex.sets.filter((s) => s.done).length;
   const allDone = doneCount === ex.sets.length;
@@ -89,6 +91,7 @@ export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone, onRemo
         )}
       </p>
       {goUp && <p className="up-hint">⬆ Минулого разу позначено «Ап» — спробуй більшу вагу</p>}
+      {autoUp && <p className="up-hint auto">{autoUpText(autoUp)}</p>}
 
       <div className="sets">
         <div className="sets-head">
@@ -147,4 +150,13 @@ export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone, onRemo
       />
     </section>
   );
+}
+
+const kg = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+
+function autoUpText(a: AutoUp): string {
+  const head = '↗ План виконано 2 рази поспіль — ';
+  if (a.kind === 'weight') return `${head}спробуй ${kg(a.to)} кг (+${kg(a.step)})`;
+  if (a.kind === 'sec') return `${head}спробуй довше`;
+  return `${head}спробуй більше повторів або обтяження`;
 }

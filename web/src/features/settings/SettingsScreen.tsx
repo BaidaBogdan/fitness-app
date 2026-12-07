@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp, useBootstrap, useOutboxState } from '../../api/hooks';
 import { toast } from '../../components/Toast';
-import { disablePush, enablePush, loadPushPrefs, pushSupport, testPush } from '../../lib/push';
+import { applyPushPrefs, loadPushPrefs, type PushPrefs, pushSupport, testPush, workoutPrefsError } from '../../lib/push';
 
 export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const { cfg, switchUser, logout, outbox } = useApp();
@@ -65,50 +65,76 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   );
 }
 
+const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const GAPS = [0, 2, 3, 4, 5, 7];
+
 function Reminders() {
   const { cfg } = useApp();
+  /** збережене (застосоване на сервері) */
   const [prefs, setPrefs] = useState(() => loadPushPrefs(cfg.userId!));
-  const [time, setTime] = useState(prefs.time);
+  /** те, що на екрані; зміни часу/днів у ввімкненого нагадування зберігаються з затримкою */
+  const [draft, setDraft] = useState(prefs);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const support = pushSupport();
+  const saving = useRef(Promise.resolve());
 
-  async function run(fn: () => Promise<void>) {
+  async function apply(next: PushPrefs, onFail?: () => void, okMsg?: string) {
     setBusy(true);
     setError('');
-    try {
-      await fn();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const toggle = () =>
-    run(async () => {
-      if (prefs.enabled) {
-        setPrefs(await disablePush(cfg));
-        toast('Нагадування вимкнено');
-      } else {
-        setPrefs(await enablePush(cfg, time));
-        toast(`Нагадування о ${time} увімкнено`);
+    const run = saving.current.then(async () => {
+      try {
+        setPrefs(await applyPushPrefs(cfg, next));
+        if (okMsg) toast(okMsg);
+      } catch (e) {
+        setError((e as Error).message);
+        onFail?.();
+      } finally {
+        setBusy(false);
       }
     });
+    saving.current = run;
+    return run;
+  }
 
-  const changeTime = (t: string) => {
-    setTime(t);
-    if (prefs.enabled && t)
-      void run(async () => {
-        setPrefs(await enablePush(cfg, t));
-        toast(`Нагадування о ${t}`);
-      });
+  // автозбереження змін у ввімкнених нагадуваннях
+  const workoutErr = workoutPrefsError(draft.workout);
+  useEffect(() => {
+    const changed = JSON.stringify(draft) !== JSON.stringify(prefs);
+    const sameSwitches = draft.enabled === prefs.enabled && draft.workout.enabled === prefs.workout.enabled;
+    if (!changed || !sameSwitches || workoutErr || (!draft.enabled && !draft.workout.enabled)) return;
+    if (!draft.time || (draft.workout.enabled && !draft.workout.time)) return;
+    const t = setTimeout(() => void apply(draft, undefined, 'Нагадування оновлено'), 800);
+    return () => clearTimeout(t);
+  }, [draft, prefs, workoutErr]);
+
+  // перемикачі — одразу (iOS просить дозвіл лише з обробника тапу)
+  const toggleWeigh = () => {
+    const next = { ...draft, enabled: !draft.enabled };
+    setDraft(next);
+    void apply(next, () => setDraft(prefs), next.enabled ? `Нагадування о ${next.time} увімкнено` : 'Нагадування про вагу вимкнено');
   };
+  const toggleWorkout = () => {
+    const next = { ...draft, workout: { ...draft.workout, enabled: !draft.workout.enabled } };
+    const err = workoutPrefsError(next.workout);
+    if (err) return setError(err);
+    setDraft(next);
+    void apply(next, () => setDraft(prefs), next.workout.enabled ? 'Нагадування про тренування увімкнено' : 'Нагадування про тренування вимкнено');
+  };
+  const setWorkout = (patch: Partial<PushPrefs['workout']>) => {
+    setError('');
+    setDraft((d) => ({ ...d, workout: { ...d.workout, ...patch } }));
+  };
+  const toggleDay = (day: number) =>
+    setWorkout({ days: draft.workout.days.includes(day) ? draft.workout.days.filter((x) => x !== day) : [...draft.workout.days, day].sort() });
 
-  return (
-    <section className="card">
-      <h2>Нагадування про зважування</h2>
-      {!support.ok ? (
+  const workoutLive = prefs.workout.enabled && draft.workout.enabled;
+  const w = draft.workout;
+
+  if (!support.ok) {
+    return (
+      <section className="card">
+        <h2>Нагадування</h2>
         <p className="small">
           {support.reason === 'install' && (
             <>
@@ -119,36 +145,96 @@ function Reminders() {
           {support.reason === 'unsupported' && 'Цей браузер не підтримує пуш-сповіщення.'}
           {support.reason === 'denied' && 'Сповіщення заборонено. Дозволь їх у Параметри → Сповіщення → Fitness.'}
         </p>
-      ) : (
-        <>
-          <div className="row-between">
-            <label htmlFor="remind-time">Щодня о</label>
-            <input
-              id="remind-time"
-              className="time-input"
-              type="time"
-              value={time}
-              disabled={busy}
-              onChange={(e) => changeTime(e.target.value)}
-            />
-            <button
-              role="switch"
-              aria-checked={prefs.enabled}
-              aria-label="Нагадування"
-              className={`switch ${prefs.enabled ? 'on' : ''}`}
-              disabled={busy}
-              onClick={() => void toggle()}
-            />
-          </div>
-          <p className="muted small top8">Прийде, лише якщо вагу за сьогодні ще не внесено.</p>
-          {prefs.enabled && (
-            <button className="btn link pad0" disabled={busy} onClick={() => void run(async () => (await testPush(cfg), toast('Тестове нагадування надіслано')))}>
-              Надіслати тестове
+      </section>
+    );
+  }
+
+  const sendTest = (kind: 'weigh' | 'workout') =>
+    void (async () => {
+      setError('');
+      try {
+        await testPush(cfg, kind);
+        toast('Тестове нагадування надіслано');
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    })();
+
+  return (
+    <>
+      <section className="card">
+        <h2>Нагадування про зважування</h2>
+        <div className="row-between">
+          <label htmlFor="remind-time">Щодня о</label>
+          <input
+            id="remind-time"
+            className="time-input"
+            type="time"
+            value={draft.time}
+            onChange={(e) => setDraft({ ...draft, time: e.target.value })}
+          />
+          <button
+            role="switch"
+            aria-checked={draft.enabled}
+            aria-label="Нагадування про зважування"
+            className={`switch ${draft.enabled ? 'on' : ''}`}
+            disabled={busy}
+            onClick={toggleWeigh}
+          />
+        </div>
+        <p className="muted small top8">Прийде, лише якщо вагу за сьогодні ще не внесено.</p>
+        {prefs.enabled && draft.enabled && (
+          <button className="btn link pad0" onClick={() => sendTest('weigh')}>
+            Надіслати тестове
+          </button>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Нагадування про тренування</h2>
+        <div className="row-between">
+          <label htmlFor="workout-time">Час</label>
+          <input
+            id="workout-time"
+            className="time-input"
+            type="time"
+            value={w.time}
+            onChange={(e) => setWorkout({ time: e.target.value })}
+          />
+          <button
+            role="switch"
+            aria-checked={w.enabled}
+            aria-label="Нагадування про тренування"
+            className={`switch ${w.enabled ? 'on' : ''}`}
+            disabled={busy}
+            onClick={toggleWorkout}
+          />
+        </div>
+        <p className="muted small top8">У дні:</p>
+        <div className="day-chips" role="group" aria-label="Дні тижня">
+          {DAYS.map((label, i) => (
+            <button key={label} className={`chip-btn ${w.days.includes(i + 1) ? 'on' : ''}`} aria-pressed={w.days.includes(i + 1)} onClick={() => toggleDay(i + 1)}>
+              {label}
             </button>
-          )}
-        </>
-      )}
-      {error && <p className="error top8">{error}</p>}
-    </section>
+          ))}
+        </div>
+        <p className="muted small top8">Або після перерви:</p>
+        <div className="day-chips" role="group" aria-label="Перерва між тренуваннями">
+          {GAPS.map((g) => (
+            <button key={g} className={`chip-btn ${w.gap === g ? 'on' : ''}`} aria-pressed={w.gap === g} onClick={() => setWorkout({ gap: g })}>
+              {g ? `${g}+ дн.` : 'ні'}
+            </button>
+          ))}
+        </div>
+        <p className="muted small top8">Не прийде, якщо сьогодні вже було тренування.</p>
+        {workoutErr && <p className="error top8">{workoutErr}</p>}
+        {workoutLive && !workoutErr && (
+          <button className="btn link pad0" onClick={() => sendTest('workout')}>
+            Надіслати тестове
+          </button>
+        )}
+      </section>
+      {error && <p className="error center">{error}</p>}
+    </>
   );
 }

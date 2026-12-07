@@ -54,35 +54,90 @@ export interface SessionPayload {
 const byDateDesc = (a: Session, b: Session) =>
   a.date + a.created_at < b.date + b.created_at ? 1 : a.date + a.created_at > b.date + b.created_at ? -1 : 0;
 
+/** Останні `limit` виконань вправи, найсвіжіше першим (до дати `before`, без сесії `excludeSessionId`). */
+export function recentPerformances(
+  b: Bootstrap,
+  exerciseId: string,
+  opts: { before?: string; excludeSessionId?: string } = {},
+  limit = 2
+): LastPerformance[] {
+  const sessions = b.sessions
+    .filter((s) => s.session_id !== opts.excludeSessionId && (!opts.before || s.date <= opts.before))
+    .sort(byDateDesc);
+  const out: LastPerformance[] = [];
+  for (const s of sessions) {
+    if (out.length >= limit) break;
+    const sets = b.sets
+      .filter((x) => x.session_id === s.session_id && x.exercise_id === exerciseId && x.done)
+      .sort((x, y) => x.set_no - y.set_no);
+    if (!sets.length) continue;
+    const se = b.sessionExercises.find((x) => x.session_id === s.session_id && x.exercise_id === exerciseId);
+    out.push({
+      session_id: s.session_id,
+      date: s.date,
+      plan_text: se?.plan_text ?? '',
+      next_hint: se?.next_hint ?? '',
+      sets: sets.map((x) => ({ weight_kg: x.weight_kg, weight_note: x.weight_note, value: x.value }))
+    });
+  }
+  return out;
+}
+
 /** Останнє виконання вправи (до дати `before`, не враховуючи сесію `excludeSessionId`). */
 export function lastPerformance(
   b: Bootstrap,
   exerciseId: string,
   opts: { before?: string; excludeSessionId?: string } = {}
 ): LastPerformance | null {
-  const sessions = b.sessions
-    .filter((s) => s.session_id !== opts.excludeSessionId && (!opts.before || s.date <= opts.before))
-    .sort(byDateDesc);
-  for (const s of sessions) {
-    const sets = b.sets
-      .filter((x) => x.session_id === s.session_id && x.exercise_id === exerciseId && x.done)
-      .sort((x, y) => x.set_no - y.set_no);
-    if (!sets.length) continue;
-    const se = b.sessionExercises.find((x) => x.session_id === s.session_id && x.exercise_id === exerciseId);
-    return {
-      session_id: s.session_id,
-      date: s.date,
-      plan_text: se?.plan_text ?? '',
-      next_hint: se?.next_hint ?? '',
-      sets: sets.map((x) => ({ weight_kg: x.weight_kg, weight_note: x.weight_note, value: x.value }))
-    };
-  }
-  return null;
+  return recentPerformances(b, exerciseId, opts, 1)[0] ?? null;
 }
 
 /** Підказка «Ап»: лише якщо минулого разу свідомо позначено «Ап наступного разу». */
 export function shouldGoUp(last: LastPerformance | null): boolean {
   return last?.next_hint === 'up';
+}
+
+/** "3×15", "3×45 с", "4×10 на ногу" → підходи і ціль; інакше null. */
+export function parsePlan(text: string): { sets: number; target: number } | null {
+  const m = /^\s*(\d+)\s*[×xх*]\s*(\d+(?:[.,]\d+)?)/i.exec(text);
+  if (!m) return null;
+  const sets = Number(m[1]);
+  const target = Number(m[2].replace(',', '.'));
+  return sets > 0 && target > 0 ? { sets, target } : null;
+}
+
+/** План виконано повністю: не менше підходів, ніж у плані, і в кожному з них — ціль або більше. */
+export function planMet(p: LastPerformance, fallback: { plan_sets: number | null; plan_target: number | null }): boolean {
+  const plan = parsePlan(p.plan_text) ?? (fallback.plan_sets && fallback.plan_target ? { sets: fallback.plan_sets, target: fallback.plan_target } : null);
+  if (!plan || p.sets.length < plan.sets) return false;
+  return p.sets.slice(0, plan.sets).every((s) => s.value >= plan.target);
+}
+
+export type AutoUp =
+  | { kind: 'weight'; from: number; to: number; step: number }
+  | { kind: 'reps' }
+  | { kind: 'sec' };
+
+const maxWeight = (p: LastPerformance) => Math.max(...p.sets.map((s) => s.weight_kg));
+
+/**
+ * Автоматична (другорядна) підказка «Ап»: план виконано два тренування поспіль
+ * і вагу між ними ще не піднімали. Крок: +2.5 кг (для ваг до 10 кг — +1 кг).
+ * Без ваги (власна вага) — більше повторів, для вправ на час — довше.
+ */
+export function autoUpHint(
+  recent: LastPerformance[],
+  fallback: { plan_sets: number | null; plan_target: number | null },
+  unit: 'reps' | 'sec'
+): AutoUp | null {
+  const [last, prev] = recent;
+  if (!last || !prev) return null;
+  if (!planMet(last, fallback) || !planMet(prev, fallback)) return null;
+  const w = maxWeight(last);
+  if (w > maxWeight(prev)) return null; // вагу вже підняли — план на новій вазі виконано лише раз
+  if (w <= 0) return { kind: unit === 'sec' ? 'sec' : 'reps' };
+  const step = w < 10 ? 1 : 2.5;
+  return { kind: 'weight', from: w, to: Math.round((w + step) * 100) / 100, step };
 }
 
 // ---------- чернетка ----------
