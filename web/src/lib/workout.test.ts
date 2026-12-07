@@ -42,18 +42,13 @@ describe('shouldGoUp', () => {
     session_id: 's', date: '2026-12-01', plan_text: '', next_hint,
     sets: values.map((value) => ({ weight_kg: 20, weight_note: '', value }))
   });
-  const plan = { plan_sets: 3, plan_target: 12 };
-  it('всі підходи ≥ цілі', () => expect(shouldGoUp(last([12, 13, 12]), plan, 'reps')).toBe(true));
-  it('один недобрав', () => expect(shouldGoUp(last([12, 11, 12]), plan, 'reps')).toBe(false));
-  it('мало підходів', () => expect(shouldGoUp(last([15, 15]), plan, 'reps')).toBe(false));
-  it('явне "up" з минулого разу', () => expect(shouldGoUp(last([5], 'up'), plan, 'reps')).toBe(true));
-  it('без цілі (запас 1-2) — ні', () => expect(shouldGoUp(last([30, 30, 30]), { plan_sets: 3, plan_target: null }, 'reps')).toBe(false));
-  it('на час — ні', () => expect(shouldGoUp(last([60, 60, 60]), plan, 'sec')).toBe(false));
+  it('лише явне "up" з минулого разу', () => expect(shouldGoUp(last([5], 'up'))).toBe(true));
+  it('виконаний план без позначки — ні', () => expect(shouldGoUp(last([15, 15, 15]))).toBe(false));
+  it('вперше — ні', () => expect(shouldGoUp(null)).toBe(false));
   it('реальні дані: хаммери 30.11 з позначкою Ап', () => {
-    const h = ex('Хаммери');
-    const l = lastPerformance(b, h.exercise_id)!;
+    const l = lastPerformance(b, ex('Хаммери').exercise_id)!;
     expect(l.next_hint).toBe('up');
-    expect(shouldGoUp(l, b.program.find((p) => p.exercise_id === h.exercise_id)!, h.unit)).toBe(true);
+    expect(shouldGoUp(l)).toBe(true);
   });
 });
 

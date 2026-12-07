@@ -80,16 +80,9 @@ export function lastPerformance(
   return null;
 }
 
-/**
- * Підказка «Ап»: минулого разу явно позначено up,
- * або (для повторів) виконано не менше підходів за план і кожен ≥ цілі.
- */
-export function shouldGoUp(last: LastPerformance | null, plan: Pick<ProgramItem, 'plan_sets' | 'plan_target'> | null, unit: 'reps' | 'sec'): boolean {
-  if (!last) return false;
-  if (last.next_hint === 'up') return true;
-  if (unit !== 'reps' || !plan || plan.plan_target == null || plan.plan_sets == null) return false;
-  if (last.sets.length < plan.plan_sets) return false;
-  return last.sets.slice(0, plan.plan_sets).every((s) => s.value >= plan.plan_target!);
+/** Підказка «Ап»: лише якщо минулого разу свідомо позначено «Ап наступного разу». */
+export function shouldGoUp(last: LastPerformance | null): boolean {
+  return last?.next_hint === 'up';
 }
 
 // ---------- чернетка ----------

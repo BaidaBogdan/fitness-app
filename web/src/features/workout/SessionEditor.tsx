@@ -87,7 +87,7 @@ export function SessionEditor({ data, draft, setDraft }: { data: Bootstrap; draf
             ex={ex}
             meta={m}
             last={last}
-            goUp={shouldGoUp(last, ex, m?.unit ?? 'reps')}
+            goUp={shouldGoUp(last)}
             onChange={(next) => setDraft({ ...draft, exercises: draft.exercises.map((e, j) => (j === i ? next : e)) })}
             onSetDone={() => setRestEnd(Date.now() + loadRestPref() * 1000)}
             onRemove={ex.added && !ex.sets.some((s) => s.done) ? () => setDraft({ ...draft, exercises: draft.exercises.filter((_, j) => j !== i) }) : undefined}

@@ -88,7 +88,7 @@ export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone, onRemo
           <span className="muted">вперше</span>
         )}
       </p>
-      {goUp && <p className="up-hint">⬆ Минулого разу план виконано — спробуй більшу вагу</p>}
+      {goUp && <p className="up-hint">⬆ Минулого разу позначено «Ап» — спробуй більшу вагу</p>}
 
       <div className="sets">
         <div className="sets-head">
