@@ -192,6 +192,7 @@ function actionUpsertExercise(req) {
 function actionSaveProgram(req) {
   var user = requireUser(req.user_id);
   var workout = requireString(req.workout, 'workout');
+  if (workout.length > 20) throw new ApiError('Задовга назва шаблону');
   var items = Array.isArray(req.items) ? req.items : [];
   return withLock(function () {
     var myEx = {};

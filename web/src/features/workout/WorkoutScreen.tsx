@@ -1,5 +1,5 @@
 import { Skeleton } from '../../components/ui';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useApp, useBootstrap } from '../../api/hooks';
 import type { Bootstrap } from '../../api/types';
 import { formatWithWeekday, todayLocal } from '../../lib/dates';
@@ -7,18 +7,34 @@ import { buildDraft, draftFromSession, newSessionId, sessionStats } from '../../
 import { summarizeWorkouts } from '../../lib/workoutStats';
 import { useDraft } from './draftStore';
 import { SessionEditor } from './SessionEditor';
+import { ProgramScreen } from '../program/ProgramScreen';
 
 export function WorkoutScreen() {
   const { cfg } = useApp();
   const { data } = useBootstrap();
   const [draft, setDraft] = useDraft(cfg.userId!);
+  const [editing, setEditing] = useState(false);
 
   if (!data) return <Skeleton blocks={[44, 96, 96, 240]} />;
   if (draft) return <SessionEditor data={data} draft={draft} setDraft={setDraft} />;
+  if (editing)
+    return (
+      <ProgramScreen
+        data={data}
+        onClose={() => {
+          setEditing(false);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
 
   return (
     <WorkoutHome
       data={data}
+      onEditProgram={() => {
+        setEditing(true);
+        window.scrollTo(0, 0);
+      }}
       onStart={(workout) => {
         const date = todayLocal();
         setDraft(buildDraft(data, workout, date, newSessionId(cfg.userId!, date)));
@@ -32,7 +48,17 @@ export function WorkoutScreen() {
   );
 }
 
-function WorkoutHome({ data, onStart, onOpen }: { data: Bootstrap; onStart: (w: string) => void; onOpen: (id: string) => void }) {
+function WorkoutHome({
+  data,
+  onStart,
+  onOpen,
+  onEditProgram
+}: {
+  data: Bootstrap;
+  onStart: (w: string) => void;
+  onOpen: (id: string) => void;
+  onEditProgram: () => void;
+}) {
   const today = todayLocal();
   const summary = useMemo(() => summarizeWorkouts(data.sessions, data.program, today), [data, today]);
 
@@ -53,10 +79,19 @@ function WorkoutHome({ data, onStart, onOpen }: { data: Bootstrap; onStart: (w: 
     <div className="screen">
       <header className="screen-header">
         <h1>Тренування</h1>
+        <button className="btn small-btn" onClick={onEditProgram}>
+          Програма
+        </button>
       </header>
 
       {templates.length === 0 && (
-        <p className="muted center pad">Програми ще немає. Додай вправи у вкладку Program у таблиці (редактор програми — наступний етап).</p>
+        <button className="card cta" onClick={onEditProgram}>
+          <div>
+            <h2>Програми ще немає</h2>
+            <p className="muted small">Створи шаблон і додай вправи</p>
+          </div>
+          <span className="chev">›</span>
+        </button>
       )}
 
       {templates.map((t) => (

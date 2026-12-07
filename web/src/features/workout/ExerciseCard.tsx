@@ -9,9 +9,11 @@ interface Props {
   goUp: boolean;
   onChange: (ex: DraftExercise) => void;
   onSetDone: () => void;
+  /** прибрати вправу з тренування (лише для доданих вручну й ще не виконаних) */
+  onRemove?: () => void;
 }
 
-export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone }: Props) {
+export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone, onRemove }: Props) {
   const unit = meta?.unit ?? 'reps';
   const doneCount = ex.sets.filter((s) => s.done).length;
   const allDone = doneCount === ex.sets.length;
@@ -61,11 +63,18 @@ export function ExerciseCard({ ex, meta, last, goUp, onChange, onSetDone }: Prop
           <h3>{meta?.name ?? 'Невідома вправа'}</h3>
           {meta?.muscles && <p className="muted small">{meta.muscles}</p>}
         </div>
-        {meta?.video_url && (
-          <a className="video" href={meta.video_url} target="_blank" rel="noreferrer" aria-label="Відео техніки">
-            ▶
-          </a>
-        )}
+        <span className="ex-actions">
+          {meta?.video_url && (
+            <a className="video" href={meta.video_url} target="_blank" rel="noreferrer" aria-label="Відео техніки">
+              ▶
+            </a>
+          )}
+          {onRemove && (
+            <button className="video remove" aria-label="Прибрати вправу з тренування" onClick={onRemove}>
+              ✕
+            </button>
+          )}
+        </span>
       </div>
 
       <p className="ex-meta">

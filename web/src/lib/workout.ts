@@ -16,6 +16,8 @@ export interface DraftExercise {
   weight_note: string;
   next_hint: string;
   sets: DraftSet[];
+  /** додана вручну під час цього редагування (можна прибрати, поки нема виконаних підходів) */
+  added?: boolean;
 }
 
 export interface Draft {
@@ -102,7 +104,31 @@ export function newSessionId(userId: string, date: string): string {
   return `s_${userId}_${date}_${rnd}`;
 }
 
-/** Нова чернетка за шаблоном: вага — з минулого разу, повтори — порожні (минулі як підказка). */
+/** Вправа в чернетці: вага — з минулого разу, повтори — порожні (минулі як підказка). */
+export function draftExercise(
+  b: Bootstrap,
+  exerciseId: string,
+  plan: Pick<ProgramItem, 'plan_text' | 'plan_sets' | 'plan_target'> | null,
+  date: string,
+  excludeSessionId?: string
+): DraftExercise {
+  const last = lastPerformance(b, exerciseId, { before: date, excludeSessionId });
+  const count = Math.max(plan?.plan_sets ?? 0, last?.sets.length ?? 0, 1);
+  return {
+    exercise_id: exerciseId,
+    plan_text: plan?.plan_text ?? '',
+    plan_sets: plan?.plan_sets ?? null,
+    plan_target: plan?.plan_target ?? null,
+    weight_note: last?.sets[0]?.weight_note ?? '',
+    next_hint: '',
+    sets: Array.from({ length: count }, (_, i) => {
+      const ls = last?.sets[i] ?? last?.sets[last.sets.length - 1];
+      return { weight_kg: ls ? fmt(ls.weight_kg) : '', value: '', done: false };
+    })
+  };
+}
+
+/** Нова чернетка за шаблоном. */
 export function buildDraft(b: Bootstrap, workout: string, date: string, sessionId: string): Draft {
   const items = b.program.filter((p) => p.workout === workout).sort((x, y) => x.order - y.order);
   return {
@@ -111,23 +137,25 @@ export function buildDraft(b: Bootstrap, workout: string, date: string, sessionI
     workout,
     notes: '',
     existing: false,
-    exercises: items.map((p) => {
-      const last = lastPerformance(b, p.exercise_id, { before: date });
-      const count = Math.max(p.plan_sets ?? 0, last?.sets.length ?? 0, 1);
-      return {
-        exercise_id: p.exercise_id,
-        plan_text: p.plan_text,
-        plan_sets: p.plan_sets,
-        plan_target: p.plan_target,
-        weight_note: last?.sets[0]?.weight_note ?? '',
-        next_hint: '',
-        sets: Array.from({ length: count }, (_, i) => {
-          const ls = last?.sets[i] ?? last?.sets[last.sets.length - 1];
-          return { weight_kg: ls ? fmt(ls.weight_kg) : '', value: '', done: false };
-        })
-      };
-    })
+    exercises: items.map((p) => draftExercise(b, p.exercise_id, p, date))
   };
+}
+
+/** Додає вправу в чернетку (план — з шаблону цього тренування, якщо вона там є). */
+export function addToDraft(b: Bootstrap, d: Draft, exerciseId: string): Draft {
+  if (d.exercises.some((e) => e.exercise_id === exerciseId)) return d;
+  const plan = b.program.find((p) => p.workout === d.workout && p.exercise_id === exerciseId) ?? null;
+  const ex = { ...draftExercise(b, exerciseId, plan, d.date, d.session_id), added: true };
+  return { ...d, exercises: [...d.exercises, ex] };
+}
+
+/** Вправи шаблону, яких ще немає в чернетці (пропущені), — у порядку шаблону. */
+export function missingFromTemplate(b: Bootstrap, d: Draft): string[] {
+  const have = new Set(d.exercises.map((e) => e.exercise_id));
+  return b.program
+    .filter((p) => p.workout === d.workout && !have.has(p.exercise_id))
+    .sort((x, y) => x.order - y.order)
+    .map((p) => p.exercise_id);
 }
 
 /** Чернетка з уже збереженого тренування (для редагування). */
