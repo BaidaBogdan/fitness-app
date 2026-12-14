@@ -133,19 +133,23 @@ test('їжа: bootstrap віддає рядки юзера за 60 днів, ч�
   assert.equal(b.food.length, 1);
   assert.equal(b.food[0].fat, 14.5);
   assert.equal(b.food[0].kcal, 215);
-  assert.equal(b.foodTargets, null);
+  assert.deepEqual(b.foodTargets, []);
 });
 
-test('цілі харчування: upsert, валідація', () => {
+test('цілі харчування: історія по датах, upsert у межах дати, валідація', () => {
   const w = setupWorld();
-  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2300, protein: 160, fat: 80, carbs: 230 }).ok, true);
-  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2200, protein: 150, fat: '', carbs: 220 }).ok, true);
-  const t = w.api('bootstrap', { user_id: 'u1' }).data.foodTargets;
-  assert.equal(t.kcal, 2200);
-  assert.equal(t.protein, 150);
-  assert.equal(t.fat, null);
-  assert.equal(w.active.getSheetByName('FoodTargets').getLastRow(), 2);
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2650, protein: 165, fat: 85, carbs: 305, from_date: '2026-12-13' }).ok, true);
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2300, protein: 160, fat: 80, carbs: 230, from_date: '2026-12-01' }).ok, true);
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2400, protein: 165, fat: '', carbs: 255, from_date: '2026-12-01' }).ok, true);
+  let t = w.api('bootstrap', { user_id: 'u1' }).data.foodTargets;
+  assert.deepEqual(t.map((r) => [r.from_date, r.kcal, r.fat]), [['2026-12-01', 2400, null], ['2026-12-13', 2650, 85]]);
+  assert.equal(w.active.getSheetByName('FoodTargets').getLastRow(), 3);
+  // без дати — з сьогодні
+  w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2700 });
+  t = w.api('bootstrap', { user_id: 'u1' }).data.foodTargets;
+  assert.equal(t[t.length - 1].from_date, w.ctx.formatDate(new Date()));
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2000, from_date: '13.12.2026' }).ok, false);
   assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 'abc' }).ok, false);
   assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2000, protein: -5 }).ok, false);
-  assert.equal(w.api('bootstrap', { user_id: 'u2' }).data.foodTargets, null);
+  assert.deepEqual(w.api('bootstrap', { user_id: 'u2' }).data.foodTargets, []);
 });

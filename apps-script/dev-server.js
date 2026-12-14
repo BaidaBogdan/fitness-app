@@ -23,7 +23,9 @@ for (let i = 40; i >= 1; i--) {
 }
 
 // фейкова їжа за 10 днів для u1 (так її записав би Claude Project)
-w.call({ token: TOKEN, action: 'upsertFoodTargets', user_id: 'u1', kcal: 2300, protein: 160, fat: 80, carbs: 230 });
+const fromDate = (daysAgo) => { const d = new Date(today); d.setDate(d.getDate() - daysAgo); return d.toISOString().slice(0, 10); };
+w.call({ token: TOKEN, action: 'upsertFoodTargets', user_id: 'u1', kcal: 2400, protein: 165, fat: 80, carbs: 255, from_date: fromDate(30) });
+w.call({ token: TOKEN, action: 'upsertFoodTargets', user_id: 'u1', kcal: 2650, protein: 165, fat: 85, carbs: 305, from_date: fromDate(1) });
 const MEALS = [
   ['snidanok', 'Сніданок', [['3 яйця', 150, 215, 19, 14.5, 1], ['Канапки (хліб 60 г, камамбер 30 г)', 90, 240, 12.5, 8, 31], ['Хумус', 20, 45, 1.5, 3, 3], ['Хамон', 20, 50, 6, 3, 0]]],
   ['obid', 'Обід', [['Курка гриль', 200, 330, 50, 14, 0], ['Рис', 180, 230, 4.5, 0.5, 50], ['Салат з оливковою олією', 150, 130, 2, 11, 6]]],
@@ -42,7 +44,14 @@ for (let i = 9; i >= 0; i--) {
     )
   );
 }
-w.ctx.appendRows('Food', foodRows);
+// FOOD_TSV=data/food_import.tsv npm run mock-api — показати справжню їжу з імпорту замість фейкової
+if (process.env.FOOD_TSV) {
+  const [head, ...lines] = require('node:fs').readFileSync(process.env.FOOD_TSV, 'utf8').trim().split('\n');
+  const cols = head.split('\t');
+  w.ctx.appendRows('Food', lines.map((l) => Object.fromEntries(l.split('\t').map((v, i) => [cols[i], v]))));
+} else {
+  w.ctx.appendRows('Food', foodRows);
+}
 
 http
   .createServer((req, res) => {

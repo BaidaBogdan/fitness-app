@@ -1,6 +1,7 @@
 import type { ExerciseInput, ProgramEntry } from '../lib/program';
 import type { SessionPayload } from '../lib/workout';
 import { ApiError, type Config, call } from './client';
+import { targetHistory } from '../lib/food';
 import type { Bootstrap, FoodTargets } from './types';
 
 /**
@@ -15,7 +16,7 @@ export type OutboxOp =
   | { kind: 'deleteWeight'; date: string }
   | { kind: 'upsertExercise'; exercise: ExerciseInput }
   | { kind: 'saveProgram'; workout: string; items: ProgramEntry[] }
-  | { kind: 'upsertFoodTargets'; targets: FoodTargets };
+  | { kind: 'upsertFoodTargets'; targets: FoodTargets; from_date: string };
 
 export interface OutboxItem {
   id: string;
@@ -41,7 +42,13 @@ export function applyOp(b: Bootstrap, op: OutboxOp, userId: string): Bootstrap {
     case 'deleteWeight':
       return { ...b, bodyWeight: b.bodyWeight.filter((r) => r.date !== op.date) };
     case 'upsertFoodTargets':
-      return { ...b, foodTargets: { ...op.targets, user_id: userId, updated_at: '' } };
+      return {
+        ...b,
+        foodTargets: [
+          ...targetHistory(b.foodTargets).filter((r) => r.from_date !== op.from_date),
+          { ...op.targets, user_id: userId, from_date: op.from_date, updated_at: '' }
+        ].sort((x, y) => x.from_date.localeCompare(y.from_date))
+      };
     case 'upsertExercise': {
       const row = { ...op.exercise, user_id: userId };
       const exists = b.exercises.some((e) => e.exercise_id === row.exercise_id);
@@ -103,7 +110,7 @@ function opToRequest(op: OutboxOp, userId: string): [string, object] {
     case 'saveProgram':
       return ['saveProgram', { user_id: userId, workout: op.workout, items: op.items }];
     case 'upsertFoodTargets':
-      return ['upsertFoodTargets', { user_id: userId, ...op.targets }];
+      return ['upsertFoodTargets', { user_id: userId, ...op.targets, from_date: op.from_date }];
   }
 }
 
@@ -126,7 +133,7 @@ function targetOf(o: OutboxOp): string {
     case 'saveProgram':
       return `p:${o.workout}`;
     case 'upsertFoodTargets':
-      return 'food-targets';
+      return `ft:${o.from_date}`;
   }
 }
 

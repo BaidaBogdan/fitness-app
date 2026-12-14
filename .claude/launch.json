@@ -8,6 +8,13 @@
       "port": 8787
     },
     {
+      "name": "mock-api-real-food",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps-script/dev-server.js"],
+      "env": { "FOOD_TSV": "data/food_import.tsv" },
+      "port": 8787
+    },
+    {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "web", "run", "dev", "--", "--port", "5173", "--strictPort"],

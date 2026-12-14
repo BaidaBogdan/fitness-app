@@ -15,7 +15,8 @@ var SCHEMA = {
     'weigh_off', 'workout_time', 'workout_days', 'workout_gap', 'last_workout_sent'],
   // Їжу записує Claude Project через коннектор Google Sheets; апка лише читає.
   Food: ['entry_id', 'user_id', 'date', 'meal_id', 'meal', 'item', 'grams', 'kcal', 'protein', 'fat', 'carbs', 'note', 'created_at'],
-  FoodTargets: ['user_id', 'kcal', 'protein', 'fat', 'carbs', 'updated_at'],
+  // Історія цілей: рядок діє з from_date (порожня = з самого початку) до наступного рядка.
+  FoodTargets: ['user_id', 'kcal', 'protein', 'fat', 'carbs', 'updated_at', 'from_date'],
   // Особистий довідник продуктів для Claude (апка не читає).
   MyFoods: ['name', 'portion', 'portion_g', 'kcal_100', 'protein_100', 'fat_100', 'carbs_100', 'note']
 };

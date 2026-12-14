@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, useBootstrap, useOutboxState, useWrites } from '../../api/hooks';
 import { toast } from '../../components/Toast';
+import { formatShort, todayLocal } from '../../lib/dates';
+import { targetFor, targetHistory } from '../../lib/food';
 import { applyPushPrefs, loadPushPrefs, type PushPrefs, pushSupport, testPush, workoutPrefsError } from '../../lib/push';
 
 export function SettingsScreen({ onClose }: { onClose: () => void }) {
@@ -77,7 +79,9 @@ const TARGET_FIELDS = [
 function FoodTargetsCard() {
   const { data } = useBootstrap();
   const writes = useWrites();
-  const t = data?.foodTargets;
+  const today = todayLocal();
+  const history = targetHistory(data?.foodTargets);
+  const t = targetFor(history, today);
   const fromData = () => ({
     kcal: t?.kcal != null ? String(t.kcal) : '',
     protein: t?.protein != null ? String(t.protein) : '',
@@ -85,18 +89,21 @@ function FoodTargetsCard() {
     carbs: t?.carbs != null ? String(t.carbs) : ''
   });
   const [draft, setDraft] = useState(fromData);
-  // цілі вперше підтягнулись з таблиці (або змінились там) — оновлюємо поля
-  const [seen, setSeen] = useState(t?.updated_at);
-  if (t?.updated_at !== seen) {
-    setSeen(t?.updated_at);
-    if (t?.updated_at) setDraft(fromData());
+  const [from, setFrom] = useState(today);
+  // поточна ціль вперше підтягнулась з таблиці (або змінилась там) — оновлюємо поля
+  const key = t ? `${t.from_date}|${t.updated_at}|${t.kcal}` : '';
+  const [seen, setSeen] = useState(key);
+  if (key !== seen) {
+    setSeen(key);
+    if (t) setDraft(fromData());
   }
 
   const n = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
   const kcal = n(draft.kcal);
   const macros = [n(draft.protein), n(draft.fat), n(draft.carbs)];
-  const valid = kcal != null && kcal >= 500 && kcal <= 10000 && macros.every((m) => m == null || (m >= 0 && m <= 1000));
+  const valid = kcal != null && kcal >= 500 && kcal <= 10000 && macros.every((m) => m == null || (m >= 0 && m <= 1000)) && !!from;
   const fromMacros = macros.every((m) => m != null) ? Math.round(macros[0]! * 4 + macros[1]! * 9 + macros[2]! * 4) : null;
+  const g = (v: number | null) => (v == null ? '—' : v);
 
   return (
     <section className="card">
@@ -110,16 +117,33 @@ function FoodTargetsCard() {
         ))}
       </div>
       {fromMacros != null && <p className="muted small top8">За макросами виходить ≈ {fromMacros.toLocaleString('uk')} ккал на день.</p>}
+      <div className="row-between top8">
+        <label htmlFor="targets-from">Діє з</label>
+        <input id="targets-from" className="time-input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+      </div>
+      <p className="muted small top8">Минулі дні лишаються зі своїми цілями: нова ціль діє з цієї дати до наступної зміни.</p>
       <button
         className="btn primary top8 wide-btn"
         disabled={!valid}
         onClick={() => {
-          writes.upsertFoodTargets({ kcal: kcal!, protein: macros[0], fat: macros[1], carbs: macros[2] });
+          writes.upsertFoodTargets({ kcal: kcal!, protein: macros[0], fat: macros[1], carbs: macros[2] }, from);
           toast('Цілі збережено');
         }}
       >
         Зберегти
       </button>
+      {history.length > 0 && (
+        <ul className="list top8">
+          {[...history].reverse().map((h) => (
+            <li key={h.from_date || 'start'} className="list-row">
+              <span>{h.from_date ? `з ${formatShort(h.from_date)}` : 'від початку'}</span>
+              <span className="muted small">
+                {h.kcal} ккал · Б {g(h.protein)} Ж {g(h.fat)} В {g(h.carbs)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

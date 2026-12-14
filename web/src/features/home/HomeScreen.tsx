@@ -8,7 +8,7 @@ import { summarize } from '../../lib/weightMetrics';
 import { summarizeWorkouts } from '../../lib/workoutStats';
 import type { Tab } from '../../App';
 import { loadDraft } from '../workout/draftStore';
-import { dayTotals } from '../../lib/food';
+import { dayTotals, targetFor, targetHistory } from '../../lib/food';
 import { KcalSummary, MacroLine } from '../food/FoodParts';
 
 export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: string | null) => void; openSettings: () => void }) {
@@ -26,6 +26,7 @@ export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: str
   const prs = useMemo(() => (data ? recentPrs(data, today, 30) : []), [data, today]);
   const foodToday = useMemo(() => (data?.food ?? []).filter((r) => r.date === today), [data, today]);
   const foodTotals = useMemo(() => dayTotals(foodToday, today), [foodToday, today]);
+  const foodTarget = useMemo(() => targetFor(targetHistory(data?.foodTargets), today), [data, today]);
 
   if (!data && !error) return <Skeleton />;
   if (!data) {
@@ -85,8 +86,8 @@ export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: str
         </div>
         {foodToday.length ? (
           <>
-            <KcalSummary totals={foodTotals} targets={data.foodTargets} />
-            <MacroLine totals={foodTotals} targets={data.foodTargets} />
+            <KcalSummary totals={foodTotals} targets={foodTarget} />
+            <MacroLine totals={foodTotals} targets={foodTarget} />
           </>
         ) : (
           <p className="big">Ще нічого не записано</p>

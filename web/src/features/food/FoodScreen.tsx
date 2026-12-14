@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Bar as RBar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar as RBar, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useBootstrap } from '../../api/hooks';
 import { Skeleton } from '../../components/ui';
 import { addDays, formatShort, formatWithWeekday, todayLocal } from '../../lib/dates';
-import { avgLogged, dayTotals, fmtG, fmtKcal, groupByMeal, weekSeries } from '../../lib/food';
+import { avgLogged, dayTotals, fmtG, fmtKcal, groupByMeal, targetFor, targetHistory, weekSeries } from '../../lib/food';
 import { KcalSummary, MacroBars } from './FoodParts';
 
 export function FoodScreen() {
@@ -11,11 +11,13 @@ export function FoodScreen() {
   const today = todayLocal();
   const [date, setDate] = useState(today);
   const food = useMemo(() => data?.food ?? [], [data]);
-  const targets = data?.foodTargets ?? null;
+  const history = useMemo(() => targetHistory(data?.foodTargets), [data]);
+  const targets = targetFor(history, date);
 
   const totals = useMemo(() => dayTotals(food, date), [food, date]);
   const meals = useMemo(() => groupByMeal(food, date), [food, date]);
-  const week = useMemo(() => weekSeries(food, date), [food, date]);
+  const week = useMemo(() => weekSeries(food, date, history), [food, date, history]);
+  const maxTarget = Math.max(0, ...week.map((d) => d.target ?? 0));
   const avg = useMemo(() => avgLogged(week), [week]);
 
   if (!data) return <Skeleton />;
@@ -81,10 +83,10 @@ export function FoodScreen() {
         <h2>Тиждень</h2>
         <div className="chart">
           <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={week} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+            <ComposedChart data={week} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
               <XAxis dataKey="date" tickFormatter={(d) => formatWithWeekday(String(d)).slice(0, 2)} tick={{ fontSize: 11, fill: 'var(--muted)' }} tickLine={false} axisLine={false} />
               <YAxis
-                domain={[0, (max: number) => Math.ceil((Math.max(max, targets?.kcal ?? 0) * 1.08) / 100) * 100]}
+                domain={[0, (max: number) => Math.ceil((Math.max(max, maxTarget) * 1.08) / 100) * 100]}
                 tick={{ fontSize: 11, fill: 'var(--muted)' }}
                 tickLine={false}
                 axisLine={false}
@@ -94,21 +96,22 @@ export function FoodScreen() {
                 cursor={{ fill: 'var(--grid)' }}
                 contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 13 }}
                 labelFormatter={(d) => formatWithWeekday(String(d))}
-                formatter={(v) => [`${fmtKcal(Number(v))} ккал`, 'Спожито']}
+                formatter={(v, name) => [`${fmtKcal(Number(v))} ккал`, name === 'target' ? 'Ціль' : 'Спожито']}
               />
-              {targets && <ReferenceLine y={targets.kcal} stroke="var(--muted)" strokeDasharray="4 4" />}
               <RBar dataKey="kcal" radius={[6, 6, 0, 0]} isAnimationActive={false} onClick={(d) => d?.payload?.date && setDate(d.payload.date)}>
                 {week.map((d) => (
                   <Cell key={d.date} fill={d.date === date ? 'var(--accent)' : 'var(--grid-strong, var(--border))'} />
                 ))}
               </RBar>
-            </BarChart>
+              <Line dataKey="target" type="step" stroke="var(--muted)" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
         {avg ? (
           <p className="muted small">
             Середнє за {avg.days} {avg.days === 1 ? 'день' : 'дн.'} з записами ({formatShort(week[0].date)} – {formatShort(week[6].date)}):{' '}
-            <b>{fmtKcal(avg.kcal)} ккал</b> · Б {fmtG(avg.protein)} · Ж {fmtG(avg.fat)} · В {fmtG(avg.carbs)}
+            <b>{fmtKcal(avg.kcal)} ккал</b>
+            {avg.target != null && ` з ${fmtKcal(avg.target)}`} · Б {fmtG(avg.protein)} · Ж {fmtG(avg.fat)} · В {fmtG(avg.carbs)}
           </p>
         ) : (
           <p className="muted small">За ці 7 днів записів немає.</p>

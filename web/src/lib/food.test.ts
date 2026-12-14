@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FoodRow } from '../api/types';
-import { avgLogged, dayTotals, groupByMeal, remaining, weekSeries } from './food';
+import { avgLogged, dayTotals, groupByMeal, remaining, targetFor, targetHistory, weekSeries } from './food';
 
 const row = (date: string, meal_id: string, meal: string, kcal: number | null, protein = 0, fat = 0, carbs = 0): FoodRow => ({
   entry_id: Math.random().toString(),
@@ -53,5 +53,20 @@ describe('food', () => {
   it('remaining', () => {
     expect(remaining({ kcal: 785, protein: 0, fat: 0, carbs: 0 }, { kcal: 2300, protein: null, fat: null, carbs: null })).toBe(1515);
     expect(remaining({ kcal: 785, protein: 0, fat: 0, carbs: 0 }, null)).toBeNull();
+  });
+
+  it('ціль за датою: діє з from_date до наступної', () => {
+    const t = (from_date: string, kcal: number) => ({ user_id: 'u1', from_date, updated_at: '', kcal, protein: 165, fat: 80, carbs: 255 });
+    const h = targetHistory([t('2026-12-13', 2650), t('2026-12-01', 2400)]);
+    expect(h.map((x) => x.kcal)).toEqual([2400, 2650]);
+    expect(targetFor(h, '2026-11-30')).toBeNull();
+    expect(targetFor(h, '2026-12-12')!.kcal).toBe(2400);
+    expect(targetFor(h, '2026-12-13')!.kcal).toBe(2650);
+    expect(targetFor(targetHistory([t('', 2000)]), '2020-01-01')!.kcal).toBe(2000);
+    // старий знімок: один обʼєкт без from_date
+    expect(targetFor(targetHistory({ user_id: 'u1', updated_at: '', kcal: 2300, protein: null, fat: null, carbs: null } as never), '2026-12-14')!.kcal).toBe(2300);
+    const week = weekSeries(food, '2026-12-14', h);
+    expect(week.map((d) => d.target)).toEqual([2400, 2400, 2400, 2400, 2400, 2650, 2650]);
+    expect(avgLogged(week)!.target).toBe((2400 + 2650) / 2);
   });
 });

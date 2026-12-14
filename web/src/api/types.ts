@@ -83,6 +83,13 @@ export interface FoodTargets {
   carbs: number | null;
 }
 
+/** Ціль діє з from_date ('' = з самого початку) до наступного рядка. */
+export interface FoodTargetRow extends FoodTargets {
+  user_id: string;
+  from_date: string;
+  updated_at: string;
+}
+
 export interface Bootstrap {
   user: User;
   exercises: Exercise[];
@@ -93,5 +100,6 @@ export interface Bootstrap {
   bodyWeight: BodyWeightRow[];
   /** Необовʼязкові: у старих знімках з localStorage їх немає. */
   food?: FoodRow[];
-  foodTargets?: (FoodTargets & { user_id: string; updated_at: string }) | null;
+  /** Історія цілей за from_date; у старих знімках тут міг бути один обʼєкт. */
+  foodTargets?: FoodTargetRow[] | FoodTargetRow | null;
 }

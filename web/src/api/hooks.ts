@@ -68,7 +68,7 @@ export function useWrites() {
       deleteSession: (session_id: string) => outbox.enqueue({ kind: 'deleteSession', session_id }),
       upsertExercise: (exercise: ExerciseInput) => outbox.enqueue({ kind: 'upsertExercise', exercise }),
       saveProgram: (workout: string, items: ProgramEntry[]) => outbox.enqueue({ kind: 'saveProgram', workout, items }),
-      upsertFoodTargets: (targets: FoodTargets) => outbox.enqueue({ kind: 'upsertFoodTargets', targets })
+      upsertFoodTargets: (targets: FoodTargets, from_date: string) => outbox.enqueue({ kind: 'upsertFoodTargets', targets, from_date })
     }),
     [outbox]
   );

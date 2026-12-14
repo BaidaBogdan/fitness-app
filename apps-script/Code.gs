@@ -81,7 +81,9 @@ function actionBootstrap(req) {
     sets: readTable('Sets').filter(inMine),
     bodyWeight: readTable('BodyWeight').filter(mine),
     food: readTable('Food').filter(function (r) { return mine(r) && r.date >= foodSince; }),
-    foodTargets: readTable('FoodTargets').filter(mine)[0] || null
+    foodTargets: readTable('FoodTargets').filter(mine).sort(function (a, b) {
+      return a.from_date < b.from_date ? -1 : a.from_date > b.from_date ? 1 : 0;
+    })
   };
 }
 
@@ -174,7 +176,10 @@ function actionDeleteWeight(req) {
   });
 }
 
-/** Цілі харчування на день. { user_id, kcal, protein, fat, carbs } */
+/**
+ * Ціль харчування на день, що діє з from_date (за замовчуванням — з сьогодні) до наступної.
+ * { user_id, kcal, protein, fat, carbs, from_date? }
+ */
 function actionUpsertFoodTargets(req) {
   var user = requireUser(req.user_id);
   var kcal = Number(req.kcal);
@@ -187,10 +192,11 @@ function actionUpsertFoodTargets(req) {
   };
   var row = {
     user_id: user.user_id, kcal: kcal, protein: macro(req.protein, 'protein'),
-    fat: macro(req.fat, 'fat'), carbs: macro(req.carbs, 'carbs'), updated_at: nowIso()
+    fat: macro(req.fat, 'fat'), carbs: macro(req.carbs, 'carbs'), updated_at: nowIso(),
+    from_date: req.from_date ? requireDate(req.from_date, 'from_date') : formatDate(new Date())
   };
   return withLock(function () {
-    replaceWhere('FoodTargets', function (r) { return r.user_id === user.user_id; }, [row]);
+    replaceWhere('FoodTargets', function (r) { return r.user_id === user.user_id && r.from_date === row.from_date; }, [row]);
     return row;
   });
 }
