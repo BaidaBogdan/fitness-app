@@ -397,3 +397,6 @@ h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
 .wide-btn { width: 100%; }
 .food-kcal .big { white-space: nowrap; }
 .food-kcal .unit { font-size: 15px; font-weight: 600; color: var(--muted); }
+.claude-btn { display: inline-block; text-decoration: none; color: var(--text); }
+.claude-btn.primary { color: var(--accent-text); }
+.cta.food .claude-btn { margin-left: auto; }

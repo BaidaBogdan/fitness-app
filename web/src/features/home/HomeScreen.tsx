@@ -10,6 +10,7 @@ import type { Tab } from '../../App';
 import { loadDraft } from '../workout/draftStore';
 import { dayTotals, targetFor, targetHistory } from '../../lib/food';
 import { KcalSummary, MacroLine } from '../food/FoodParts';
+import { ClaudeButton } from '../food/ClaudeButton';
 
 export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: string | null) => void; openSettings: () => void }) {
   const { cfg } = useApp();
@@ -82,6 +83,7 @@ export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: str
       <section className="card cta food" onClick={() => go('food')}>
         <div className="row-between">
           <h2>Їжа сьогодні</h2>
+          <ClaudeButton />
           <span className="chev">›</span>
         </div>
         {foodToday.length ? (

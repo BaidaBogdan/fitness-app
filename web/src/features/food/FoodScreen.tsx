@@ -5,11 +5,12 @@ import { Skeleton } from '../../components/ui';
 import { addDays, formatShort, formatWithWeekday, todayLocal } from '../../lib/dates';
 import { avgLogged, dayTotals, fmtG, fmtKcal, groupByMeal, targetFor, targetHistory, weekSeries } from '../../lib/food';
 import { KcalSummary, MacroBars } from './FoodParts';
+import { ClaudeButton } from './ClaudeButton';
 
-export function FoodScreen() {
+export function FoodScreen({ initialDate }: { initialDate?: string | null }) {
   const { data } = useBootstrap();
   const today = todayLocal();
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => (initialDate && initialDate <= today ? initialDate : today));
   const food = useMemo(() => data?.food ?? [], [data]);
   const history = useMemo(() => targetHistory(data?.foodTargets), [data]);
   const targets = targetFor(history, date);
@@ -26,6 +27,7 @@ export function FoodScreen() {
     <div className="screen">
       <header className="screen-header">
         <h1>Їжа</h1>
+        <ClaudeButton />
       </header>
 
       <section className="card">
@@ -47,9 +49,10 @@ export function FoodScreen() {
       </section>
 
       {meals.length === 0 ? (
-        <p className="muted center pad">
-          {date === today ? 'Ще нічого не записано. Напиши Claude, що зʼїв.' : 'За цей день записів немає.'}
-        </p>
+        <div className="center pad">
+          <p className="muted">{date === today ? 'Ще нічого не записано.' : 'За цей день записів немає.'}</p>
+          <ClaudeButton big label="Записати в Claude" />
+        </div>
       ) : (
         meals.map((m) => (
           <section className="card" key={m.meal_id}>
@@ -117,7 +120,7 @@ export function FoodScreen() {
           <p className="muted small">За ці 7 днів записів немає.</p>
         )}
       </section>
-      <p className="muted small center">Щоб додати чи виправити їжу, напиши в Claude Project «Їжа».</p>
+      <p className="muted small center">Щоб додати чи виправити їжу, напиши в Claude Project «Їжа» (кнопка вгорі).</p>
     </div>
   );
 }

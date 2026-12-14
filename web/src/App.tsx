@@ -28,15 +28,23 @@ const TABS: { id: Tab; label: string; Icon: () => React.JSX.Element }[] = [
 
 const TAB_IDS = TABS.map((t) => t.id) as string[];
 
-/** Вкладка з посилання (?open=weight — з пуш-нагадування); параметр прибираємо з адреси. */
-function tabFromUrl(): Tab | null {
+/**
+ * Вкладка з посилання: ?open=weight (пуш-нагадування), ?open=food&date=2026-12-14 (з Claude Project).
+ * Параметри прибираємо з адреси. Читаємо один раз при старті.
+ */
+const LINK = (() => {
   const url = new URL(location.href);
   const open = url.searchParams.get('open');
-  if (!open) return null;
+  const date = url.searchParams.get('date');
+  if (!open && !date) return { tab: null, date: null };
   url.searchParams.delete('open');
+  url.searchParams.delete('date');
   history.replaceState(null, '', url.pathname + url.search + url.hash);
-  return TAB_IDS.includes(open) ? (open as Tab) : null;
-}
+  return {
+    tab: open && TAB_IDS.includes(open) ? (open as Tab) : null,
+    date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null
+  };
+})();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } }
@@ -89,12 +97,15 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
       onSynced: () => void qc.invalidateQueries({ queryKey: key })
     });
   }, [cfg, qc]);
-  const [tab, setTab] = useState<Tab>(() => tabFromUrl() ?? (hasDraft(cfg.userId!) ? 'workout' : 'home'));
+  const [tab, setTab] = useState<Tab>(() => LINK.tab ?? (hasDraft(cfg.userId!) ? 'workout' : 'home'));
   const [settings, setSettings] = useState(false);
   // відкрита вправа у «Прогресі»; ключ скидає екран при переході з вкладки
   const [openExercise, setOpenExercise] = useState<string | null>(null);
   const [progressKey, setProgressKey] = useState(0);
+  // день з посилання (?date=) — лише для першого відкриття «Їжі»; будь-яка навігація його скидає
+  const [foodDate, setFoodDate] = useState<string | null>(LINK.date);
   const goTab = (t: Tab, exerciseId: string | null = null) => {
+    setFoodDate(null);
     if (t === 'progress') {
       setOpenExercise(exerciseId);
       setProgressKey((k) => k + 1);
@@ -146,7 +157,7 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
             )}
             {tab === 'weight' && <WeightScreen />}
             {tab === 'workout' && <WorkoutScreen />}
-            {tab === 'food' && <FoodScreen />}
+            {tab === 'food' && <FoodScreen initialDate={foodDate} />}
             {tab === 'progress' && <ProgressScreen key={progressKey} initialExercise={openExercise} />}
           </>
         )}

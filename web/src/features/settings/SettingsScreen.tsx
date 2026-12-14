@@ -3,6 +3,7 @@ import { useApp, useBootstrap, useOutboxState, useWrites } from '../../api/hooks
 import { toast } from '../../components/Toast';
 import { formatShort, todayLocal } from '../../lib/dates';
 import { targetFor, targetHistory } from '../../lib/food';
+import { isClaudeUrl, loadClaudeUrl, saveClaudeUrl } from '../../lib/claudeLink';
 import { applyPushPrefs, loadPushPrefs, type PushPrefs, pushSupport, testPush, workoutPrefsError } from '../../lib/push';
 
 export function SettingsScreen({ onClose }: { onClose: () => void }) {
@@ -36,6 +37,8 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       </section>
 
       <FoodTargetsCard />
+
+      <ClaudeLinkCard />
 
       <Reminders />
 
@@ -144,6 +147,41 @@ function FoodTargetsCard() {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function ClaudeLinkCard() {
+  const [url, setUrl] = useState(loadClaudeUrl);
+  const [saved, setSaved] = useState(loadClaudeUrl);
+  const trimmed = url.trim();
+  const valid = trimmed === '' || isClaudeUrl(trimmed);
+  return (
+    <section className="card">
+      <h2>Claude Project «Їжа»</h2>
+      <label className="field">
+        Посилання на проджект
+        <input
+          type="url"
+          inputMode="url"
+          placeholder="https://claude.ai/project/…"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      {!valid && <p className="error small top8">Потрібне посилання на claude.ai</p>}
+      <p className="muted small top8">Скопіюй адресу відкритого проджекта на claude.ai. Кнопка «Claude ↗» на Головній і у вкладці «Їжа» вестиме туди.</p>
+      <button
+        className="btn primary top8 wide-btn"
+        disabled={!valid || trimmed === saved}
+        onClick={() => {
+          saveClaudeUrl(trimmed);
+          setSaved(trimmed);
+          toast(trimmed ? 'Посилання збережено' : 'Посилання прибрано');
+        }}
+      >
+        Зберегти
+      </button>
     </section>
   );
 }
