@@ -12,10 +12,16 @@ var SCHEMA = {
   Sets: ['session_id', 'exercise_id', 'set_no', 'weight_kg', 'weight_note', 'value', 'done'],
   BodyWeight: ['user_id', 'date', 'weight_kg', 'updated_at'],
   PushSubs: ['user_id', 'endpoint', 'p256dh', 'auth', 'remind_time', 'last_sent', 'created_at',
-    'weigh_off', 'workout_time', 'workout_days', 'workout_gap', 'last_workout_sent']
+    'weigh_off', 'workout_time', 'workout_days', 'workout_gap', 'last_workout_sent'],
+  // Їжу записує Claude Project через коннектор Google Sheets; апка лише читає.
+  Food: ['entry_id', 'user_id', 'date', 'meal_id', 'meal', 'item', 'grams', 'kcal', 'protein', 'fat', 'carbs', 'note', 'created_at'],
+  FoodTargets: ['user_id', 'kcal', 'protein', 'fat', 'carbs', 'updated_at'],
+  // Особистий довідник продуктів для Claude (апка не читає).
+  MyFoods: ['name', 'portion', 'portion_g', 'kcal_100', 'protein_100', 'fat_100', 'carbs_100', 'note']
 };
 
-var NUMBER_COLUMNS = ['order', 'plan_sets', 'plan_target', 'set_no', 'weight_kg', 'value', 'workout_gap'];
+var NUMBER_COLUMNS = ['order', 'plan_sets', 'plan_target', 'set_no', 'weight_kg', 'value', 'workout_gap',
+  'grams', 'kcal', 'protein', 'fat', 'carbs', 'portion_g', 'kcal_100', 'protein_100', 'fat_100', 'carbs_100'];
 var BOOL_COLUMNS = ['per_side', 'active', 'done', 'weigh_off'];
 
 function db() {

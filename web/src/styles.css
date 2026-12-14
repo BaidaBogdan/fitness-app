@@ -373,3 +373,27 @@ h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
 .pick-row .plus { color: var(--accent); font-size: 22px; font-weight: 500; padding-left: 12px; }
 .btn.create-btn { width: 100%; margin-top: 12px; color: var(--accent); border-style: dashed; background: none; }
 .prog-edit .btn.link { font-size: 14px; white-space: nowrap; }
+
+/* Їжа */
+.food-kcal { align-items: baseline; margin: 10px 0 8px; }
+.food-kcal .big { font-size: 26px; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.cta .food-kcal .big { font-size: 22px; }
+.food-bar { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; }
+.food-bar.thin { height: 5px; grid-column: 1 / -1; }
+.food-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.food-bar.over i { background: var(--pr); }
+.food-macros { display: flex; gap: 14px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.macro-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.macro-row { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; font-size: 14px; }
+.food-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.food-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.food-list li + li { border-top: 1px solid var(--border); }
+.food-item, .food-nums { display: flex; flex-direction: column; gap: 2px; }
+.food-nums { align-items: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cta.food { display: block; }
+.cta.food .row-between h2 { margin: 0; }
+.targets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.targets-grid .field input { width: 100%; }
+.wide-btn { width: 100%; }
+.food-kcal .big { white-space: nowrap; }
+.food-kcal .unit { font-size: 15px; font-weight: 600; color: var(--muted); }

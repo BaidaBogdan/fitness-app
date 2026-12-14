@@ -4,22 +4,24 @@ import { type Config, createApi, loadConfig, saveConfig } from './api/client';
 import { AppContext, snapshotKey } from './api/hooks';
 import { applyOp, createOutbox } from './api/outbox';
 import type { Bootstrap } from './api/types';
-import { ChartIcon, DumbbellIcon, HomeIcon, ScaleIcon } from './components/Icons';
+import { ChartIcon, DumbbellIcon, FoodIcon, HomeIcon, ScaleIcon } from './components/Icons';
 import { SyncBadge } from './components/SyncBadge';
 import { ToastHost } from './components/Toast';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { hasDraft } from './features/workout/draftStore';
 import { WorkoutScreen } from './features/workout/WorkoutScreen';
+import { FoodScreen } from './features/food/FoodScreen';
 import { HomeScreen } from './features/home/HomeScreen';
 import { ProgressScreen } from './features/progress/ProgressScreen';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { WeightScreen } from './features/weight/WeightScreen';
 
-export type Tab = 'home' | 'workout' | 'progress' | 'weight';
+export type Tab = 'home' | 'workout' | 'food' | 'progress' | 'weight';
 
 const TABS: { id: Tab; label: string; Icon: () => React.JSX.Element }[] = [
   { id: 'home', label: 'Головна', Icon: HomeIcon },
   { id: 'workout', label: 'Тренування', Icon: DumbbellIcon },
+  { id: 'food', label: 'Їжа', Icon: FoodIcon },
   { id: 'progress', label: 'Прогрес', Icon: ChartIcon },
   { id: 'weight', label: 'Вага', Icon: ScaleIcon }
 ];
@@ -144,6 +146,7 @@ function Main({ cfg, switchUser, logout }: { cfg: Config; switchUser: () => void
             )}
             {tab === 'weight' && <WeightScreen />}
             {tab === 'workout' && <WorkoutScreen />}
+            {tab === 'food' && <FoodScreen />}
             {tab === 'progress' && <ProgressScreen key={progressKey} initialExercise={openExercise} />}
           </>
         )}

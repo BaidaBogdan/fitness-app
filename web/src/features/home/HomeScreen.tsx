@@ -8,6 +8,8 @@ import { summarize } from '../../lib/weightMetrics';
 import { summarizeWorkouts } from '../../lib/workoutStats';
 import type { Tab } from '../../App';
 import { loadDraft } from '../workout/draftStore';
+import { dayTotals } from '../../lib/food';
+import { KcalSummary, MacroLine } from '../food/FoodParts';
 
 export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: string | null) => void; openSettings: () => void }) {
   const { cfg } = useApp();
@@ -22,6 +24,8 @@ export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: str
   const workouts = useMemo(() => summarizeWorkouts(data?.sessions ?? [], data?.program ?? [], today), [data, today]);
   const volume = useMemo(() => (data ? weeklyVolume(data, today) : null), [data, today]);
   const prs = useMemo(() => (data ? recentPrs(data, today, 30) : []), [data, today]);
+  const foodToday = useMemo(() => (data?.food ?? []).filter((r) => r.date === today), [data, today]);
+  const foodTotals = useMemo(() => dayTotals(foodToday, today), [foodToday, today]);
 
   if (!data && !error) return <Skeleton />;
   if (!data) {
@@ -72,6 +76,21 @@ export function HomeScreen({ go, openSettings }: { go: (t: Tab, exerciseId?: str
           }
         />
         <Stat label="Від старту" value={signedKg(weight.sinceStart)} sub={weight.start ? `старт ${kg(weight.start.weight_kg)}` : ''} />
+      </section>
+
+      <section className="card cta food" onClick={() => go('food')}>
+        <div className="row-between">
+          <h2>Їжа сьогодні</h2>
+          <span className="chev">›</span>
+        </div>
+        {foodToday.length ? (
+          <>
+            <KcalSummary totals={foodTotals} targets={data.foodTargets} />
+            <MacroLine totals={foodTotals} targets={data.foodTargets} />
+          </>
+        ) : (
+          <p className="big">Ще нічого не записано</p>
+        )}
       </section>
 
       <section className="card cta" onClick={() => go('workout')}>

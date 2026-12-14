@@ -32,3 +32,11 @@ export const ScaleIcon = () => (
     <path d="m12 11.5 1.5-2.5" />
   </svg>
 );
+
+export const FoodIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden {...P}>
+    <path d="M7 3.5v17" />
+    <path d="M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5" />
+    <path d="M17 20.5v-17c-2.2 1.2-3.5 3.8-3.5 7v3h3.5" />
+  </svg>
+);

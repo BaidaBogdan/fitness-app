@@ -15,7 +15,7 @@ test('setup створює вкладки, юзерів і токен; повт�
   assert.ok(w.token.length >= 32);
   assert.deepEqual(
     w.active.getSheets().map((s) => s.getName()).sort(),
-    ['BodyWeight', 'Exercises', 'Program', 'PushSubs', 'SessionExercises', 'Sessions', 'Sets', 'Users']
+    ['BodyWeight', 'Exercises', 'Food', 'FoodTargets', 'MyFoods', 'Program', 'PushSubs', 'SessionExercises', 'Sessions', 'Sets', 'Users']
   );
   assert.equal(w.ctx.setup(), w.token);
   assert.equal(w.api('users').data.length, 2);
@@ -117,4 +117,35 @@ test('тренування: збереження, повторне збереж�
 test('невідома дія', () => {
   const w = setupWorld();
   assert.match(w.api('nope').error, /Невідома дія/);
+});
+
+test('їжа: bootstrap віддає рядки юзера за 60 днів, числа з комою, порожні рядки пропускає', () => {
+  const w = setupWorld();
+  const sh = w.active.getSheetByName('Food');
+  const today = w.ctx.formatDate(new Date());
+  const old = w.ctx.formatDate(new Date(Date.now() - 90 * 86400000));
+  // так рядки пише Claude через коннектор: числа можуть бути рядками з комою
+  sh.data.push(['f1', 'u1', today, today + '-snidanok', 'Сніданок', '3 яйця', '150', '215', '19', '14,5', '1', '', '']);
+  sh.data.push(['', '', '', '', '', '', '', '', '', '', '', '', '']); // очищений рядок
+  sh.data.push(['f2', 'u1', old, old + '-obid', 'Обід', 'Суп', 300, 200, 10, 5, 20, '', '']);
+  sh.data.push(['f3', 'u2', today, today + '-obid', 'Обід', 'Салат', 200, 150, 3, 10, 8, '', '']);
+  const b = w.api('bootstrap', { user_id: 'u1' }).data;
+  assert.equal(b.food.length, 1);
+  assert.equal(b.food[0].fat, 14.5);
+  assert.equal(b.food[0].kcal, 215);
+  assert.equal(b.foodTargets, null);
+});
+
+test('цілі харчування: upsert, валідація', () => {
+  const w = setupWorld();
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2300, protein: 160, fat: 80, carbs: 230 }).ok, true);
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2200, protein: 150, fat: '', carbs: 220 }).ok, true);
+  const t = w.api('bootstrap', { user_id: 'u1' }).data.foodTargets;
+  assert.equal(t.kcal, 2200);
+  assert.equal(t.protein, 150);
+  assert.equal(t.fat, null);
+  assert.equal(w.active.getSheetByName('FoodTargets').getLastRow(), 2);
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 'abc' }).ok, false);
+  assert.equal(w.api('upsertFoodTargets', { user_id: 'u1', kcal: 2000, protein: -5 }).ok, false);
+  assert.equal(w.api('bootstrap', { user_id: 'u2' }).data.foodTargets, null);
 });

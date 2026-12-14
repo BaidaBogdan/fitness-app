@@ -1,7 +1,7 @@
 import type { ExerciseInput, ProgramEntry } from '../lib/program';
 import type { SessionPayload } from '../lib/workout';
 import { ApiError, type Config, call } from './client';
-import type { Bootstrap } from './types';
+import type { Bootstrap, FoodTargets } from './types';
 
 /**
  * Офлайн-черга записів. Кожна зміна спершу лягає сюди (localStorage),
@@ -14,7 +14,8 @@ export type OutboxOp =
   | { kind: 'upsertWeight'; date: string; weight_kg: number }
   | { kind: 'deleteWeight'; date: string }
   | { kind: 'upsertExercise'; exercise: ExerciseInput }
-  | { kind: 'saveProgram'; workout: string; items: ProgramEntry[] };
+  | { kind: 'saveProgram'; workout: string; items: ProgramEntry[] }
+  | { kind: 'upsertFoodTargets'; targets: FoodTargets };
 
 export interface OutboxItem {
   id: string;
@@ -39,6 +40,8 @@ export function applyOp(b: Bootstrap, op: OutboxOp, userId: string): Bootstrap {
       };
     case 'deleteWeight':
       return { ...b, bodyWeight: b.bodyWeight.filter((r) => r.date !== op.date) };
+    case 'upsertFoodTargets':
+      return { ...b, foodTargets: { ...op.targets, user_id: userId, updated_at: '' } };
     case 'upsertExercise': {
       const row = { ...op.exercise, user_id: userId };
       const exists = b.exercises.some((e) => e.exercise_id === row.exercise_id);
@@ -99,6 +102,8 @@ function opToRequest(op: OutboxOp, userId: string): [string, object] {
       return ['upsertExercise', { user_id: userId, exercise: op.exercise }];
     case 'saveProgram':
       return ['saveProgram', { user_id: userId, workout: op.workout, items: op.items }];
+    case 'upsertFoodTargets':
+      return ['upsertFoodTargets', { user_id: userId, ...op.targets }];
   }
 }
 
@@ -120,6 +125,8 @@ function targetOf(o: OutboxOp): string {
       return `e:${o.exercise.exercise_id}`;
     case 'saveProgram':
       return `p:${o.workout}`;
+    case 'upsertFoodTargets':
+      return 'food-targets';
   }
 }
 

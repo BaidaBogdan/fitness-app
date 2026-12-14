@@ -4,7 +4,7 @@ import type { ExerciseInput, ProgramEntry } from '../lib/program';
 import type { SessionPayload } from '../lib/workout';
 import type { Api, Config } from './client';
 import { applyOutbox, type Outbox } from './outbox';
-import type { Bootstrap } from './types';
+import type { Bootstrap, FoodTargets } from './types';
 
 export const AppContext = createContext<{
   cfg: Config;
@@ -67,7 +67,8 @@ export function useWrites() {
       saveSession: (payload: SessionPayload) => outbox.enqueue({ kind: 'saveSession', payload }),
       deleteSession: (session_id: string) => outbox.enqueue({ kind: 'deleteSession', session_id }),
       upsertExercise: (exercise: ExerciseInput) => outbox.enqueue({ kind: 'upsertExercise', exercise }),
-      saveProgram: (workout: string, items: ProgramEntry[]) => outbox.enqueue({ kind: 'saveProgram', workout, items })
+      saveProgram: (workout: string, items: ProgramEntry[]) => outbox.enqueue({ kind: 'saveProgram', workout, items }),
+      upsertFoodTargets: (targets: FoodTargets) => outbox.enqueue({ kind: 'upsertFoodTargets', targets })
     }),
     [outbox]
   );

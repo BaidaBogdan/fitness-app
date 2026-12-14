@@ -59,6 +59,30 @@ export interface BodyWeightRow {
   updated_at: string;
 }
 
+/** Рядок їжі: записує Claude Project у вкладку Food, апка лише показує. */
+export interface FoodRow {
+  entry_id: string;
+  user_id: string;
+  date: string;
+  meal_id: string;
+  meal: string;
+  item: string;
+  grams: number | null;
+  kcal: number | null;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
+  note: string;
+  created_at: string;
+}
+
+export interface FoodTargets {
+  kcal: number;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
+}
+
 export interface Bootstrap {
   user: User;
   exercises: Exercise[];
@@ -67,4 +91,7 @@ export interface Bootstrap {
   sessionExercises: SessionExercise[];
   sets: SetRow[];
   bodyWeight: BodyWeightRow[];
+  /** Необовʼязкові: у старих знімках з localStorage їх немає. */
+  food?: FoodRow[];
+  foodTargets?: (FoodTargets & { user_id: string; updated_at: string }) | null;
 }

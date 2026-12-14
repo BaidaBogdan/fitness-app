@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useApp, useBootstrap, useOutboxState } from '../../api/hooks';
+import { useApp, useBootstrap, useOutboxState, useWrites } from '../../api/hooks';
 import { toast } from '../../components/Toast';
 import { applyPushPrefs, loadPushPrefs, type PushPrefs, pushSupport, testPush, workoutPrefsError } from '../../lib/push';
 
@@ -33,6 +33,8 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         </div>
       </section>
 
+      <FoodTargetsCard />
+
       <Reminders />
 
       <section className="card">
@@ -62,6 +64,63 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       </button>
       <p className="muted small center">Версія {__BUILD__}</p>
     </div>
+  );
+}
+
+const TARGET_FIELDS = [
+  { key: 'kcal', label: 'Ккал' },
+  { key: 'protein', label: 'Білки, г' },
+  { key: 'fat', label: 'Жири, г' },
+  { key: 'carbs', label: 'Вуглеводи, г' }
+] as const;
+
+function FoodTargetsCard() {
+  const { data } = useBootstrap();
+  const writes = useWrites();
+  const t = data?.foodTargets;
+  const fromData = () => ({
+    kcal: t?.kcal != null ? String(t.kcal) : '',
+    protein: t?.protein != null ? String(t.protein) : '',
+    fat: t?.fat != null ? String(t.fat) : '',
+    carbs: t?.carbs != null ? String(t.carbs) : ''
+  });
+  const [draft, setDraft] = useState(fromData);
+  // цілі вперше підтягнулись з таблиці (або змінились там) — оновлюємо поля
+  const [seen, setSeen] = useState(t?.updated_at);
+  if (t?.updated_at !== seen) {
+    setSeen(t?.updated_at);
+    if (t?.updated_at) setDraft(fromData());
+  }
+
+  const n = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
+  const kcal = n(draft.kcal);
+  const macros = [n(draft.protein), n(draft.fat), n(draft.carbs)];
+  const valid = kcal != null && kcal >= 500 && kcal <= 10000 && macros.every((m) => m == null || (m >= 0 && m <= 1000));
+  const fromMacros = macros.every((m) => m != null) ? Math.round(macros[0]! * 4 + macros[1]! * 9 + macros[2]! * 4) : null;
+
+  return (
+    <section className="card">
+      <h2>Цілі харчування</h2>
+      <div className="targets-grid">
+        {TARGET_FIELDS.map((f) => (
+          <label key={f.key} className="field">
+            {f.label}
+            <input inputMode="decimal" value={draft[f.key]} placeholder="—" onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {fromMacros != null && <p className="muted small top8">За макросами виходить ≈ {fromMacros.toLocaleString('uk')} ккал на день.</p>}
+      <button
+        className="btn primary top8 wide-btn"
+        disabled={!valid}
+        onClick={() => {
+          writes.upsertFoodTargets({ kcal: kcal!, protein: macros[0], fat: macros[1], carbs: macros[2] });
+          toast('Цілі збережено');
+        }}
+      >
+        Зберегти
+      </button>
+    </section>
   );
 }
 

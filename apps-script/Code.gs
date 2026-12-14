@@ -14,6 +14,7 @@ var ACTIONS = {
   upsertWeight: actionUpsertWeight,
   deleteWeight: actionDeleteWeight,
   upsertExercise: actionUpsertExercise,
+  upsertFoodTargets: actionUpsertFoodTargets,
   saveProgram: actionSaveProgram,
   pushKey: actionPushKey,
   subscribePush: actionSubscribePush,
@@ -70,6 +71,7 @@ function actionBootstrap(req) {
   var ids = {};
   sessions.forEach(function (s) { ids[s.session_id] = true; });
   var inMine = function (r) { return ids[r.session_id]; };
+  var foodSince = formatDate(new Date(Date.now() - FOOD_DAYS * 86400000));
   return {
     user: user,
     exercises: readTable('Exercises').filter(mine),
@@ -77,9 +79,13 @@ function actionBootstrap(req) {
     sessions: sessions,
     sessionExercises: readTable('SessionExercises').filter(inMine),
     sets: readTable('Sets').filter(inMine),
-    bodyWeight: readTable('BodyWeight').filter(mine)
+    bodyWeight: readTable('BodyWeight').filter(mine),
+    food: readTable('Food').filter(function (r) { return mine(r) && r.date >= foodSince; }),
+    foodTargets: readTable('FoodTargets').filter(mine)[0] || null
   };
 }
+
+var FOOD_DAYS = 60;
 
 /**
  * Створює або повністю замінює тренування.
@@ -165,6 +171,27 @@ function actionDeleteWeight(req) {
   return withLock(function () {
     replaceWhere('BodyWeight', function (r) { return r.user_id === user.user_id && r.date === date; }, []);
     return { deleted: true };
+  });
+}
+
+/** Цілі харчування на день. { user_id, kcal, protein, fat, carbs } */
+function actionUpsertFoodTargets(req) {
+  var user = requireUser(req.user_id);
+  var kcal = Number(req.kcal);
+  if (!(kcal >= 500 && kcal <= 10000)) throw new ApiError('Некоректна ціль ккал: ' + req.kcal);
+  var macro = function (v, field) {
+    if (v === '' || v === null || v === undefined) return null;
+    var n = Number(v);
+    if (!(n >= 0 && n <= 1000)) throw new ApiError('Некоректне поле ' + field + ': ' + v);
+    return n;
+  };
+  var row = {
+    user_id: user.user_id, kcal: kcal, protein: macro(req.protein, 'protein'),
+    fat: macro(req.fat, 'fat'), carbs: macro(req.carbs, 'carbs'), updated_at: nowIso()
+  };
+  return withLock(function () {
+    replaceWhere('FoodTargets', function (r) { return r.user_id === user.user_id; }, [row]);
+    return row;
   });
 }
 
