@@ -14,6 +14,30 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Сторож білого екрана: якщо #root порожній (JS не завантажився або React упав повністю),
+      // показуємо кнопку перезавантаження замість вічного пустого фону.
+      (function () {
+        function check() {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount || document.getElementById('boot-fail')) return;
+          var box = document.createElement('div');
+          box.id = 'boot-fail';
+          box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:16px -apple-system,system-ui,sans-serif;padding:24px;text-align:center';
+          box.innerHTML = '<div>Апка не запустилась</div>';
+          var btn = document.createElement('button');
+          btn.textContent = 'Перезавантажити';
+          btn.style.cssText = 'font:inherit;padding:12px 20px;border-radius:12px;border:0;background:#2f6df6;color:#fff';
+          btn.onclick = function () { location.reload(); };
+          box.appendChild(btn);
+          document.body.appendChild(box);
+        }
+        setTimeout(check, 6000);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') setTimeout(check, 1500);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

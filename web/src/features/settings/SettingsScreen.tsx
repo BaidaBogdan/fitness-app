@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, useBootstrap, useOutboxState, useWrites } from '../../api/hooks';
+import { clearErrors, hardReload, loadErrors } from '../../components/CrashGuard';
 import { toast } from '../../components/Toast';
 import { formatShort, todayLocal } from '../../lib/dates';
 import { targetFor, targetHistory } from '../../lib/food';
@@ -58,6 +59,8 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
         <p className="muted small top8">Сервер: {host}</p>
       </section>
 
+      <ErrorLogCard />
+
       <button
         className="btn link danger"
         onClick={() => {
@@ -69,6 +72,49 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
       </button>
       <p className="muted small center">Версія {__BUILD__}</p>
     </div>
+  );
+}
+
+/** Останні збої (пише CrashGuard) — щоб знати, що спричинило білий екран. */
+function ErrorLogCard() {
+  const [errors, setErrors] = useState(loadErrors);
+  if (!errors.length) return null;
+  return (
+    <section className="card">
+      <h2>Збої</h2>
+      {errors.map((e, i) => (
+        <details key={i} className="top8">
+          <summary className="small">
+            {new Date(e.at).toLocaleString('uk-UA')}: {e.message}
+          </summary>
+          <pre className="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11 }}>
+            Версія {e.build}
+            {'\n'}
+            {e.stack}
+          </pre>
+        </details>
+      ))}
+      <div className="row-between top8">
+        <button
+          className="btn small-btn"
+          onClick={() => {
+            void navigator.clipboard?.writeText(JSON.stringify(errors, null, 2)).then(() => toast('Скопійовано'));
+          }}
+        >
+          Скопіювати
+        </button>
+        <button className="btn small-btn" onClick={() => void hardReload()}>Скинути кеш</button>
+        <button
+          className="btn small-btn"
+          onClick={() => {
+            clearErrors();
+            setErrors([]);
+          }}
+        >
+          Очистити
+        </button>
+      </div>
+    </section>
   );
 }
 
